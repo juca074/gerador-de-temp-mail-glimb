@@ -14,13 +14,110 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      api_keys: {
+        Row: {
+          created_at: string
+          id: string
+          key_hash: string
+          last_used_at: string | null
+          name: string
+          prefix: string
+          revoked_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          key_hash: string
+          last_used_at?: string | null
+          name: string
+          prefix: string
+          revoked_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key_hash?: string
+          last_used_at?: string | null
+          name?: string
+          prefix?: string
+          revoked_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      api_rate: {
+        Row: {
+          calls: number
+          key_id: string
+          window_start: string
+        }
+        Insert: {
+          calls?: number
+          key_id: string
+          window_start: string
+        }
+        Update: {
+          calls?: number
+          key_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      api_usage: {
+        Row: {
+          calls: number
+          month: string
+          user_id: string
+        }
+        Insert: {
+          calls?: number
+          month: string
+          user_id: string
+        }
+        Update: {
+          calls?: number
+          month?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      custom_domains: {
+        Row: {
+          created_at: string
+          domain: string
+          id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          domain: string
+          id?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          domain?: string
+          id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      add_custom_domain: { Args: { _domain: string }; Returns: string }
+      consume_api_call: { Args: { _hash: string }; Returns: string }
+      create_api_key: {
+        Args: { _hash: string; _name: string; _prefix: string }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
