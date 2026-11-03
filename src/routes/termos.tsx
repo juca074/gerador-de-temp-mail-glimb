@@ -15,7 +15,10 @@ export const Route = createFileRoute("/termos")({
       <article className="prose-legal mx-auto max-w-3xl px-4 py-12">
         <h1 className="text-4xl font-bold">Termos de Uso</h1>
         <h2>Uso permitido</h2>
-        <p>Caixas temporárias são públicas para quem souber o endereço. Não use para dados sensíveis, fraude, spam ou atividades ilegais.</p>
+        <p>
+          Caixas temporárias são públicas para quem souber o endereço. Não use para dados sensíveis,
+          fraude, spam ou atividades ilegais.
+        </p>
         <h2>Plano Free</h2>
         <ul>
           <li>1000 chamadas de API por mês e 60 por minuto.</li>

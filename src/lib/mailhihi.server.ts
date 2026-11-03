@@ -1,67 +1,348 @@
-const BASE = "https://mailhihi.com";
+import sanitize from "sanitize-html";
 
-export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{0,39}$/;
+/**
+ * MailHiHi's documented public integration: https://mailhihi.com/document
+ * Only public domains and public, unlocked inboxes are supported.
+ * No credentials, tokens or arbitrary upstream URLs are accepted from visitors.
+ */
+export const MAIL_PROVIDER = "MailHiHi" as const;
+const DEFAULT_BASE_URL = "https://mailhihi.com";
+const TIMEOUT_MS = 12_000;
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+const DOMAIN_CACHE_MS = 60_000;
+export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+const USERNAME_PATTERN = USERNAME_RE;
+const DOMAIN_PATTERN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const MESSAGE_ID_PATTERN = /^[1-9][0-9]{0,31}$/;
 
-export type MessageSummary = { id: string; subject: string; from: string; date: string };
+export type MailMessage = {
+  id: string;
+  subject: string;
+  from: string;
+  date: string;
+};
+export type MessageSummary = MailMessage;
 
-export async function fetchDomains(): Promise<string[]> {
-  const res = await fetch(`${BASE}/api/domain_list`, { headers: { accept: "application/json" } });
-  if (!res.ok) throw new Error(`Serviço de domínios indisponível (${res.status})`);
-  const json = (await res.json()) as { data?: { domain_name?: string }[] };
-  const list = (json["data"] ?? []).map((d) => String(d["domain_name"] ?? "").toLowerCase()).filter(Boolean);
-  return Array.from(new Set(list));
+export type MailRequest = { username: string; domain: string; id?: string };
+
+export class MailProviderError extends Error {
+  status: number;
+
+  constructor(message: string, status = 502) {
+    super(message);
+    this.name = "MailProviderError";
+    this.status = status;
+  }
 }
 
-async function post(params: Record<string, string>) {
-  const res = await fetch(`${BASE}/messages`, {
+function providerBaseUrl(): string {
+  const configured = process.env["MAIL_PROVIDER_BASE_URL"] || DEFAULT_BASE_URL;
+  try {
+    const url = new URL(configured);
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      (url.pathname !== "/" && url.pathname !== "")
+    ) {
+      throw new Error("Invalid provider origin");
+    }
+    return url.origin;
+  } catch {
+    throw new MailProviderError("O serviço de e-mail não está configurado corretamente.", 503);
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseProviderJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new MailProviderError("O provedor retornou uma resposta inválida. Tente novamente.");
+  }
+}
+
+async function requestProvider(path: string, init?: RequestInit): Promise<string> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetch(new URL(path, providerBaseUrl()), {
+      ...init,
+      redirect: "manual",
+      cache: "no-store",
+      signal: controller.signal,
+      headers: { Accept: "application/json, text/html;q=0.9", ...init?.headers },
+    });
+    if (response.status === 429) {
+      throw new MailProviderError(
+        "Muitas solicitações. Aguarde alguns segundos e tente novamente.",
+        429,
+      );
+    }
+    if (!response.ok) {
+      throw new MailProviderError(
+        "O provedor de e-mail está indisponível. Tente novamente em instantes.",
+      );
+    }
+    if (Number(response.headers.get("Content-Length")) > MAX_RESPONSE_BYTES) {
+      throw new MailProviderError("Esta mensagem excede o tamanho permitido para leitura.", 413);
+    }
+    if (!response.body) return "";
+    const reader = response.body["getReader"]();
+    const decoder = new TextDecoder();
+    let length = 0;
+    let result = "";
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        length += value.byteLength;
+        if (length > MAX_RESPONSE_BYTES) {
+          await reader.cancel();
+          throw new MailProviderError(
+            "Esta mensagem excede o tamanho permitido para leitura.",
+            413,
+          );
+        }
+        result += decoder.decode(value, { stream: true });
+      }
+      return result + decoder.decode();
+    } finally {
+      reader.releaseLock();
+    }
+  } catch (error) {
+    if (error instanceof MailProviderError) throw error;
+    if (controller.signal.aborted) {
+      throw new MailProviderError("O provedor demorou para responder. Tente novamente.", 504);
+    }
+    throw new MailProviderError(
+      "Não foi possível conectar ao provedor de e-mail. Tente novamente.",
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+let domainCache: { baseUrl: string; expires: number; domains: string[] } | undefined;
+let domainRequest: { baseUrl: string; pending: Promise<string[]> } | undefined;
+
+export async function getMailDomains(): Promise<string[]> {
+  const baseUrl = providerBaseUrl();
+  if (domainCache?.baseUrl === baseUrl && domainCache.expires > Date.now())
+    return [...domainCache.domains];
+  if (domainRequest?.baseUrl === baseUrl) return [...(await domainRequest.pending)];
+  const pending = (async () => {
+    const data = parseProviderJson(await requestProvider("/api/domain_list"));
+    if (!isRecord(data) || data["status"] !== "success" || !Array.isArray(data["data"])) {
+      throw new MailProviderError(
+        "Não foi possível carregar os domínios de e-mail. Tente novamente.",
+      );
+    }
+    const domains = [
+      ...new Set(
+        data["data"].flatMap((item: unknown) => {
+          if (!isRecord(item) || typeof item["domain_name"] !== "string") return [];
+          const domain = item["domain_name"].toLowerCase();
+          return DOMAIN_PATTERN.test(domain) ? [domain] : [];
+        }),
+      ),
+    ];
+    if (!domains.length)
+      throw new MailProviderError("Nenhum domínio está disponível no momento.", 503);
+    domainCache = { baseUrl, domains, expires: Date.now() + DOMAIN_CACHE_MS };
+    return domains;
+  })();
+  domainRequest = { baseUrl, pending };
+  try {
+    return [...(await pending)];
+  } finally {
+    if (domainRequest?.pending === pending) domainRequest = undefined;
+  }
+}
+
+export function parseMailRequest(body: unknown): MailRequest {
+  if (
+    !isRecord(body) ||
+    typeof body["username"] !== "string" ||
+    !USERNAME_PATTERN.test(body["username"])
+  ) {
+    throw new MailProviderError(
+      "Use de 1 a 64 caracteres: letras minúsculas, números, ponto, hífen ou sublinhado.",
+      400,
+    );
+  }
+  if (typeof body["domain"] !== "string" || !DOMAIN_PATTERN.test(body["domain"])) {
+    throw new MailProviderError("Selecione um domínio de e-mail válido.", 400);
+  }
+  const request: MailRequest = { username: body["username"], domain: body["domain"] };
+  if (body["id"] !== undefined) {
+    const id =
+      typeof body["id"] === "number" && Number.isSafeInteger(body["id"])
+        ? String(body["id"])
+        : body["id"];
+    if (typeof id !== "string" || !MESSAGE_ID_PATTERN.test(id)) {
+      throw new MailProviderError("O identificador da mensagem é inválido.", 400);
+    }
+    request.id = id;
+  }
+  return request;
+}
+
+function checkProviderError(data: Record<string, unknown>): void {
+  if (data["error"] === "locked" || data["error"] === "Auth_Token") {
+    throw new MailProviderError(
+      "Esta caixa não está disponível para acesso público. Gere outro endereço.",
+      403,
+    );
+  }
+  if (data["error"])
+    throw new MailProviderError(
+      "Não foi possível abrir esta caixa de e-mail. Tente outro endereço.",
+    );
+}
+
+export async function readMail(
+  body: unknown,
+): Promise<{ messages: MailMessage[] } | { html: string }> {
+  const request = parseMailRequest(body);
+  const domains = await getMailDomains();
+  if (!domains.includes(request.domain)) {
+    throw new MailProviderError("Este domínio não está disponível. Selecione outro domínio.", 400);
+  }
+  if (request.id) {
+    // Never allow an upstream message ID to be used to read a different inbox.
+    const inbox = await readMail({ username: request.username, domain: request.domain });
+    if (!("messages" in inbox) || !inbox.messages.some((message) => message.id === request.id)) {
+      throw new MailProviderError("Esta mensagem não está disponível nesta caixa de e-mail.", 404);
+    }
+  }
+  const form = new URLSearchParams({ username: request.username, domain: request.domain });
+  if (request.id) form.set("id", request.id);
+  const text = await requestProvider("/messages", {
     method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-    body: new URLSearchParams(params).toString(),
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: form.toString(),
   });
-  if (!res.ok) throw new Error(`Serviço de e-mail indisponível (${res.status})`);
-  return (await res.json()) as Record<string, unknown>;
+  if (request.id) {
+    // The provider returns a JSON string for message detail. Its own frontend
+    // uses response.json(). Raw HTML is also accepted for compatible providers.
+    let html = text;
+    try {
+      const decoded: unknown = JSON.parse(text);
+      if (isRecord(decoded)) {
+        checkProviderError(decoded);
+        throw new MailProviderError("Não foi possível ler o conteúdo desta mensagem.");
+      }
+      if (typeof decoded !== "string")
+        throw new MailProviderError("Esta mensagem não possui conteúdo disponível.", 404);
+      html = decoded;
+    } catch (error) {
+      if (error instanceof MailProviderError) throw error;
+      // A non-JSON body is valid only for the documented HTML response.
+      if (!text.trim().startsWith("<"))
+        throw new MailProviderError("O provedor retornou uma mensagem inválida.");
+    }
+    if (!html.trim())
+      throw new MailProviderError("Esta mensagem não possui conteúdo disponível.", 404);
+    return { html: sanitizeHtml(html) };
+  }
+  const data = parseProviderJson(text);
+  if (!isRecord(data))
+    throw new MailProviderError("O provedor retornou uma lista de mensagens inválida.");
+  checkProviderError(data);
+  if (!Array.isArray(data["result"]))
+    throw new MailProviderError("Não foi possível atualizar esta caixa de e-mail.");
+  const messages: MailMessage[] = data["result"].flatMap((item: unknown) => {
+    if (!isRecord(item)) return [];
+    const id =
+      typeof item["id"] === "number" && Number.isSafeInteger(item["id"])
+        ? String(item["id"])
+        : item["id"];
+    if (typeof id !== "string" || !MESSAGE_ID_PATTERN.test(id)) return [];
+    return [
+      {
+        id,
+        subject:
+          typeof item["subject"] === "string" ? item["subject"].slice(0, 2000) : "(Sem assunto)",
+        from:
+          typeof item["from"] === "string" ? item["from"].slice(0, 2000) : "Remetente desconhecido",
+        date: typeof item["date"] === "string" ? item["date"].slice(0, 100) : "",
+      },
+    ];
+  });
+  return { messages };
 }
 
-export async function assertAddress(username: string, domain: string) {
-  const u = username.toLowerCase();
-  const d = domain.toLowerCase();
-  if (!USERNAME_RE.test(u)) throw new Error("Nome de usuário inválido");
-  const domains = await fetchDomains();
-  if (!domains.includes(d)) throw new Error("Domínio não suportado");
-  return { username: u, domain: d };
-}
-
-export async function fetchMessages(username: string, domain: string): Promise<MessageSummary[]> {
-  const json = await post({ username, domain });
-  const result = Array.isArray(json["result"]) ? json["result"] : [];
-  return result.map((m: Record<string, unknown>) => ({
-    id: String(m["id"] ?? ""),
-    subject: String(m["subject"] ?? ""),
-    from: String(m["from"] ?? ""),
-    date: String(m["date"] ?? ""),
-  }));
-}
-
-export async function fetchMessage(username: string, domain: string, id: string) {
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error("ID inválido");
-  const json = await post({ username, domain, id });
-  const r = (Array.isArray(json["result"]) ? json["result"][0] : json["result"]) as Record<string, unknown> | undefined;
-  const raw = String(r?.["body"] ?? r?.["html"] ?? r?.["content"] ?? json["body"] ?? json["html"] ?? "");
-  return {
-    id,
-    subject: String(r?.["subject"] ?? ""),
-    from: String(r?.["from"] ?? ""),
-    date: String(r?.["date"] ?? ""),
-    html: sanitizeHtml(raw),
-  };
-}
-
-// Defense in depth: the HTML is also rendered in a sandboxed iframe without scripts.
+/** A parser-based server boundary, in addition to client DOMPurify and iframe CSP. */
 export function sanitizeHtml(html: string): string {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(script|style[^>]*?javascript|iframe|object|embed|applet|form|frame|frameset|base|meta|link|svg|math)[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<(script|iframe|object|embed|applet|form|frame|frameset|base|meta|link|input|button|textarea|select)\b[^>]*>/gi, "")
-    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/(href|src|action|xlink:href|formaction)\s*=\s*("|')\s*(javascript|vbscript|data:text\/html)[^"']*\2/gi, '$1="#"');
+  return sanitize(html, {
+    allowedTags: [...sanitize.defaults.allowedTags, "h1", "h2", "del", "ins"],
+    allowedAttributes: {
+      "*": ["style", "title", "dir", "lang"],
+      a: ["href", "title"],
+      td: ["colspan", "rowspan", "align"],
+      th: ["colspan", "rowspan", "align", "scope"],
+    },
+    allowedSchemes: ["http", "https", "mailto"],
+    allowProtocolRelative: false,
+    disallowedTagsMode: "discard",
+    allowedStyles: {
+      "*": {
+        color: [/^(?:#[a-f0-9]{3,8}|[a-z]+|rgba?\([\d\s.,%]+\))$/i],
+        "background-color": [/^(?:#[a-f0-9]{3,8}|[a-z]+|rgba?\([\d\s.,%]+\))$/i],
+        "font-size": [/^\d+(?:\.\d+)?(?:px|em|rem|pt|%)$/],
+        "font-weight": [/^(?:normal|bold|bolder|lighter|[1-9]00)$/],
+        "font-style": [/^(?:normal|italic|oblique)$/],
+        "text-align": [/^(?:left|right|center|justify|start|end)$/],
+        "text-decoration": [/^(?:none|underline|line-through|overline)$/],
+        "line-height": [/^\d+(?:\.\d+)?(?:px|em|rem|pt|%)?$/],
+        "white-space": [/^(?:normal|pre|pre-wrap|pre-line|break-spaces)$/],
+        "border-collapse": [/^(?:collapse|separate)$/],
+        "vertical-align": [/^(?:top|middle|bottom|baseline)$/],
+        padding: [/^\d+(?:\.\d+)?(?:px|em|rem|pt|%)(?:\s+\d+(?:\.\d+)?(?:px|em|rem|pt|%)){0,3}$/],
+        width: [/^\d+(?:\.\d+)?(?:px|em|rem|pt|%)$/],
+        "max-width": [/^\d+(?:\.\d+)?(?:px|em|rem|pt|%)$/],
+      },
+    },
+  });
+}
+
+// Compatibility for the initial Lovable components and their server functions.
+export const fetchDomains = getMailDomains;
+export async function assertAddress(username: string, domain: string) {
+  const address = parseMailRequest({ username, domain });
+  if (!(await getMailDomains()).includes(address.domain)) {
+    throw new MailProviderError("Este domínio não está disponível. Selecione outro domínio.", 400);
+  }
+  return { username: address.username, domain: address.domain };
+}
+export async function fetchMessages(username: string, domain: string): Promise<MailMessage[]> {
+  const result = await readMail({ username, domain });
+  return "messages" in result ? result.messages : [];
+}
+export async function fetchMessage(username: string, domain: string, id: string) {
+  const result = await readMail({ username, domain, id });
+  return { id, subject: "", from: "", date: "", html: "html" in result ? result.html : "" };
+}
+
+export function mailJson(data: unknown, status = 200): Response {
+  return Response.json(data, {
+    status,
+    headers: {
+      "Cache-Control": "no-store, max-age=0",
+      "X-Content-Type-Options": "nosniff",
+      ...(status === 429 ? { "Retry-After": "15" } : {}),
+    },
+  });
+}
+
+export function mailErrorResponse(error: unknown): Response {
+  return error instanceof MailProviderError
+    ? mailJson({ error: error.message }, error.status)
+    : mailJson({ error: "Ocorreu um erro ao acessar o serviço de e-mail. Tente novamente." }, 500);
 }

@@ -1,0 +1,631 @@
+/* APIMetaPro light palette. Original account styles remain the default dark theme. */
+:root[data-theme="light"] .account-root {
+  --account-ink: #171c26;
+  --account-muted: #58677d;
+  --account-line: #e0e6eb;
+  --account-accent: #2563c4;
+  --account-soft: #edf4ff;
+  --account-surface: #fff;
+  --account-card: linear-gradient(180deg, #fff, #f8fafb);
+  --account-gradient: linear-gradient(135deg, #3c83f6, #08b2c9);
+  color-scheme: light;
+  background: radial-gradient(ellipse 850px 520px at 50% 0%, #3c83f60d, transparent 65%), #f5f7fa;
+  font-family: 'Inter', sans-serif
+}
+:root[data-theme="light"] .account-root button:focus-visible,
+:root[data-theme="light"] .account-root a:focus-visible,
+:root[data-theme="light"] .account-root input:focus-visible {
+  outline: 3px solid var(--account-accent)
+}
+:root[data-theme="light"] .account-root h1,
+:root[data-theme="light"] .account-root h2,
+:root[data-theme="light"] .account-root h3 {
+  font-family: 'Space Grotesk', 'Inter', sans-serif
+}
+:root[data-theme="light"] .account-brand strong {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700
+}
+:root[data-theme="light"] .account-brand strong span {
+  font-family: 'Inter', sans-serif;
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-sidebar {
+  background: #fff
+}
+:root[data-theme="light"] .account-public-link {
+  border: 1px solid var(--account-line);
+  background: var(--account-surface)
+}
+:root[data-theme="light"] .account-public-link > svg:last-child {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-public-link:hover {
+  border-color: #90b6ef
+}
+:root[data-theme="light"] .account-nav-caption {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-nav > button {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-nav > button > svg:first-child {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-nav > button:hover {
+  color: var(--account-ink);
+  background: #eef2f7
+}
+:root[data-theme="light"] .account-nav > button.active {
+  color: var(--account-accent);
+  background: var(--account-soft)
+}
+:root[data-theme="light"] .account-nav > button.active > svg {
+  color: var(--account-accent)
+}
+:root[data-theme="light"] .account-sidebar-promo {
+  border: 1px solid var(--account-line);
+  background: var(--account-surface)
+}
+:root[data-theme="light"] .account-sidebar-promo > span {
+  color: var(--account-accent);
+  background: #eef2f7
+}
+:root[data-theme="light"] .account-sidebar-promo > strong {
+  font-family: 'Space Grotesk', sans-serif
+}
+:root[data-theme="light"] .account-sidebar-promo p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-sidebar-promo button {
+  color: var(--account-accent)
+}
+:root[data-theme="light"] .account-avatar {
+  background: #eef2f7;
+  color: var(--account-accent)
+}
+:root[data-theme="light"] .account-sidebar-user small {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-sidebar-user > a {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-sidebar-user > a:hover {
+  color: #b93840
+}
+:root[data-theme="light"] .account-topbar {
+  border-bottom: 1px solid var(--account-line);
+  background: #ffffffb3
+}
+:root[data-theme="light"] .account-topbar > div > span {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-topbar > div > svg {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-topbar strong {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-topbar > a {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-eyebrow {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-eyebrow > span {
+  background: var(--account-accent)
+}
+:root[data-theme="light"] .account-page-heading p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-plan-pill {
+  border: 1px solid var(--account-line);
+  color: var(--account-accent);
+  background: var(--account-surface)
+}
+:root[data-theme="light"] .account-plan-pill > span {
+  background: var(--account-accent)
+}
+:root[data-theme="light"] .account-section {
+  border: 1px solid var(--account-line);
+  background: var(--account-card);
+  border-radius: 16px;
+  box-shadow: 0 3px 10px #17253b0d
+}
+:root[data-theme="light"] .account-section-heading p,
+:root[data-theme="light"] .account-section > p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-line-icon {
+  color: var(--account-muted);
+  border: 1px solid var(--account-line);
+  background: var(--account-surface)
+}
+:root[data-theme="light"] .account-stat {
+  border: 1px solid var(--account-line);
+  border-radius: 16px;
+  background: var(--account-card)
+}
+:root[data-theme="light"] .account-stat-icon {
+  background: #f1f5f9;
+  color: var(--account-muted);
+  border: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-stat > span:not(.account-stat-icon) {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-stat > strong {
+  font-family: 'Space Grotesk', sans-serif
+}
+:root[data-theme="light"] .account-stat > strong small {
+  font-family: 'Inter', sans-serif;
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-stat > button {
+  color: var(--account-accent)
+}
+:root[data-theme="light"] .account-meter {
+  background: #eef2f7
+}
+:root[data-theme="light"] .account-meter i {
+  background: var(--account-gradient)
+}
+:root[data-theme="light"] .account-shortcut-grid {
+  border-top: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-shortcut-grid > button {
+  background: var(--account-surface);
+  border-right: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-shortcut-grid > button > span {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-shortcut-grid p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-shortcut-grid strong {
+  color: var(--account-accent)
+}
+:root[data-theme="light"] .account-shortcut-grid > button:hover h3,
+:root[data-theme="light"] .account-shortcut-grid > button:hover strong {
+  color: var(--account-accent)
+}
+:root[data-theme="light"] .account-usage-line {
+  border: 1px solid var(--account-line);
+  background: var(--account-surface)
+}
+:root[data-theme="light"] .account-usage-line > div > span {
+  background: #eef2f7;
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-usage-line p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-usage-line > strong {
+  font-family: 'Space Grotesk', sans-serif
+}
+:root[data-theme="light"] .account-usage-line > strong small {
+  font-family: 'Inter', sans-serif;
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-button {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600;
+  border-radius: 12px
+}
+:root[data-theme="light"] .account-root .account-button-primary {
+  background: var(--account-gradient);
+  color: #fff;
+  border: 1px solid transparent;
+  box-shadow: 0 4px 20px #08b2c930
+}
+:root[data-theme="light"] .account-root .account-button-primary:hover:enabled,
+:root[data-theme="light"] .account-root a.account-button-primary:hover {
+  background: linear-gradient(135deg, #2b71e1, #0797ad);
+  box-shadow: 0 6px 24px #08b2c940
+}
+:root[data-theme="light"] .account-root .account-button-secondary {
+  color: var(--account-muted);
+  background: var(--account-surface);
+  border: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-root .account-button-secondary:hover:enabled,
+:root[data-theme="light"] .account-root a.account-button-secondary:hover {
+  background: #eef2f7;
+  border-color: #90b6ef
+}
+:root[data-theme="light"] .account-root .account-button-current {
+  color: var(--account-accent);
+  background: var(--account-soft);
+  border: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-root .account-button-danger {
+  background: #b93840;
+  border: 1px solid #b93840;
+  color: #fff
+}
+:root[data-theme="light"] .account-root .account-button-danger:hover:enabled {
+  background: #a32f37
+}
+:root[data-theme="light"] .account-root .account-icon-button {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-root .account-icon-button:hover:enabled {
+  background: #eef2f7;
+  color: var(--account-accent)
+}
+:root[data-theme="light"] .account-root .account-destructive-button:hover:enabled {
+  background: #fff1f2;
+  color: #b93840
+}
+:root[data-theme="light"] .account-plan-card {
+  border: 1px solid var(--account-line);
+  border-radius: 16px;
+  background: var(--account-card)
+}
+:root[data-theme="light"] .account-plan-card.current {
+  border-color: #9bbaf0;
+  box-shadow: 0 0 40px #3c83f61a
+}
+:root[data-theme="light"] .account-plan-symbol {
+  border: 1px solid var(--account-line);
+  background: var(--account-surface);
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-current-plan {
+  color: var(--account-accent);
+  background: var(--account-soft);
+  border: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-coming-tag {
+  color: var(--account-muted);
+  background: #eef2f7;
+  border: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-plan-card > p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-plan-price {
+  font-family: 'Space Grotesk', sans-serif
+}
+:root[data-theme="light"] .account-plan-price > span {
+  color: var(--account-muted);
+  font-family: 'Inter', sans-serif
+}
+:root[data-theme="light"] .account-plan-divider {
+  background: #eef2f7
+}
+:root[data-theme="light"] .account-plan-card li {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-plan-card li svg {
+  color: var(--account-accent)
+}
+:root[data-theme="light"] .account-note {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-note > svg {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-alert-error {
+  color: #b93840;
+  border-color: #f1c7cb;
+  background: #fff1f2
+}
+:root[data-theme="light"] .account-alert-info {
+  color: var(--account-accent);
+  border-color: var(--account-line);
+  background: var(--account-surface)
+}
+:root[data-theme="light"] .account-loading {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-empty {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-empty h2,
+:root[data-theme="light"] .account-empty h3 {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-empty p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-counter {
+  border: 1px solid var(--account-line);
+  background: var(--account-surface);
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-create-form label {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-create-form input {
+  color: var(--account-ink);
+  background: #fff;
+  border: 1px solid var(--account-line);
+  border-radius: 10px
+}
+:root[data-theme="light"] .account-create-form input::placeholder {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-create-form input:focus {
+  border-color: #90b6ef
+}
+:root[data-theme="light"] .account-create-form input:disabled {
+  background: #f1f5f9;
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-section .account-field-note,
+:root[data-theme="light"] .account-field-note {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-key-list {
+  border-top: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-key-row {
+  border-bottom: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-row-icon {
+  border: 1px solid var(--account-line);
+  background: var(--account-surface);
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-key-info > code {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-key-info > small {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-status.success {
+  color: var(--account-accent);
+  background: var(--account-soft)
+}
+:root[data-theme="light"] .account-status.pending {
+  color: #946200;
+  background: #fff5dd
+}
+:root[data-theme="light"] .account-status.neutral {
+  color: var(--account-muted);
+  background: #eef2f7
+}
+:root[data-theme="light"] .account-key-row.revoked .account-key-info > strong,
+:root[data-theme="light"] .account-key-row.revoked .account-key-info > code {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-api-summary > div > svg {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-api-summary p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-domain-instruction strong {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-dns-table {
+  border: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-dns-table > div {
+  border-bottom: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-dns-table > div > span {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-dns-table > div > strong {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-dns-table code {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-domain-verify p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-domain-receiving {
+  background: var(--account-surface);
+  border: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-domain-receiving > span {
+  background: var(--account-soft);
+  color: var(--account-accent)
+}
+:root[data-theme="light"] .account-domain-receiving strong {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-domain-receiving p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-domain-empty {
+  border: 1px dashed var(--account-line);
+  background: var(--account-surface)
+}
+:root[data-theme="light"] .account-docs-intro p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-docs-intro button {
+  color: var(--account-accent)
+}
+:root[data-theme="light"] .account-doc-section-title > span {
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-code-block {
+  background: #f1f5f9;
+  border: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-code-block pre {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-endpoint > span {
+  color: var(--account-accent);
+  background: var(--account-soft)
+}
+:root[data-theme="light"] .account-endpoint > span.post {
+  background: #e9f0ff;
+  color: #315eaf
+}
+:root[data-theme="light"] .account-endpoint > code {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-doc-parameters > div {
+  border-bottom: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-doc-parameters > div > code {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-doc-parameters > div > span {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-error-table > div {
+  border-bottom: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-error-table code {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-error-table span {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-page-footer {
+  border-top: 1px solid var(--account-line);
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-page-footer a {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-toast {
+  border: 1px solid var(--account-line);
+  color: var(--account-accent);
+  background: var(--account-surface);
+  box-shadow: 0 7px 30px #17253b0d
+}
+:root[data-theme="light"] .account-toast > svg {
+  color: var(--account-accent)
+}
+:root[data-theme="light"] .account-modal-backdrop {
+  background: #17253b66
+}
+:root[data-theme="light"] .account-modal {
+  border: 1px solid var(--account-line);
+  border-radius: 16px;
+  box-shadow: 0 20px 80px #17253b0d;
+  background: var(--account-card)
+}
+:root[data-theme="light"] .account-modal-symbol {
+  color: var(--account-accent);
+  background: #eef2f7;
+  border: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-modal-intro {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-modal-intro strong {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-secret {
+  background: #f1f5f9;
+  border: 1px solid var(--account-line)
+}
+:root[data-theme="light"] .account-secret code {
+  color: var(--account-accent)
+}
+:root[data-theme="light"] .account-back-link {
+  color: var(--account-muted) !important
+}
+:root[data-theme="light"] .account-gate-copy > h1 > span {
+  color: var(--account-accent);
+  background: var(--account-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent
+}
+:root[data-theme="light"] .account-gate-copy > p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-gate-features > div > span {
+  border: 1px solid var(--account-line);
+  color: var(--account-accent);
+  background: var(--account-surface)
+}
+:root[data-theme="light"] .account-gate-features p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-gate-footnote {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-signin-card {
+  border: 1px solid var(--account-line);
+  background: var(--account-card);
+  box-shadow: 0 13px 45px #17253b0d;
+  border-radius: 16px
+}
+:root[data-theme="light"] .account-signin-symbol {
+  border: 1px solid var(--account-line);
+  background: #eef2f7;
+  color: var(--account-accent)
+}
+:root[data-theme="light"] .account-signin-card > p {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-signin-checks {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-signin-divider {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-signin-divider::before,
+:root[data-theme="light"] .account-signin-divider::after {
+  background: #eef2f7
+}
+:root[data-theme="light"] .account-signin-card > p.account-signin-note {
+  color: var(--account-muted)
+}
+:root[data-theme="light"] .account-gate-footer {
+  border-top: 1px solid var(--account-line);
+  color: var(--account-muted)
+}
+
+@media (max-width: 760px) {
+:root[data-theme="light"] .account-menu-scrim {
+  background: #17253b66
+}
+}
+
+@media (max-width: 540px) {
+:root[data-theme="light"] .account-shortcut-grid > button,
+:root[data-theme="light"] .account-shortcut-grid > button:first-child,
+:root[data-theme="light"] .account-shortcut-grid > button:last-child {
+  border-bottom: 1px solid var(--account-line)
+}
+}
+:root[data-theme="light"] .account-shortcut-grid > button:last-child {
+  border-right: 0
+}
+:root[data-theme="light"] .account-key-row:last-child {
+  border-bottom: 0
+}
+:root[data-theme="light"] .account-dns-table > div:last-child {
+  border-bottom: 0
+}
+
+@media (max-width: 540px) {
+:root[data-theme="light"] .account-section {
+  border-radius: 9px
+}
+:root[data-theme="light"] .account-line-icon {
+  border-radius: 7px
+}
+:root[data-theme="light"] .account-shortcut-grid > button,
+:root[data-theme="light"] .account-shortcut-grid > button:first-child,
+:root[data-theme="light"] .account-shortcut-grid > button:last-child {
+  border-right: 0
+}
+:root[data-theme="light"] .account-shortcut-grid > button:last-child {
+  border-bottom: 0
+}
+:root[data-theme="light"] .account-row-icon {
+  border-radius: 7px
+}
+:root[data-theme="light"] .account-signin-card {
+  border-radius: 11px
+}
+}
+
+:root[data-theme="light"] .account-domain-access { --account-access-background:#fff; }
+:root[data-theme="light"] .account-domain-access-option { border-radius:10px; }

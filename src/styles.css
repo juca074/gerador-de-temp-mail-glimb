@@ -1,8 +1,11 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./legacy/globals.css";
+@import "./legacy/theme-controls.css";
+@import "./legacy/account.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is([data-theme="dark"] *));
 
 @theme inline {
   --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
@@ -71,7 +74,7 @@
   --shadow-glow: 0 10px 30px -10px oklch(0.56 0.19 252 / 0.55);
 }
 
-.dark {
+:root[data-theme="dark"] {
   --background: oklch(0.16 0.03 255);
   --foreground: oklch(0.96 0.01 230);
   --card: oklch(0.2 0.035 255);

@@ -1,24 +1,46 @@
 # Glimb Mail
 
-Crie um projeto independente chamado Glimb Mail neste espaço de trabalho SITE CLIMB, como segundo projeto junto do Glimb - site. É a migração do nosso app existente https://glimb-mail.contingenciaproads.chatgpt.site — preserve o visual premium azul/ciano, marca Glimb, língua pt-BR e tema CLARO padrão com alternância para escuro persistida. Construa a estrutura funcional de e-mail temporário: gerar endereço com domínio da API MailHiHi, copiar, regenerar, atualizar caixa, visualizar mensagem HTML sanitizada em iframe isolado. Rotas /, /conta, /docs, /privacidade, /termos. Área da conta com login real, chaves API seguras (mostrar segredo só ao criar, guardar SHA256), uso mensal 1000 chamadas, rate limit 60/min, até 3 chaves e 1 domínio no plano Free. Backend seguro suportado pela Lovable, isolamento entre contas. Não confie em headers de identidade enviados pelo cliente e não use autenticação ChatGPT/Sites. Pro/Business sem checkout ativo e domínios próprios sem afirmar recebimento de e-mail até existir infraestrutura. Não invente mensagens nem dados de usuários; estados vazios honestos. Primeiro crie a base; vamos sincronizar nosso código original pelo GitHub depois para preservar todos os detalhes. Não publique ainda.
+E-mail temporário da Glimb, com caixa pública, endereços salvos no navegador e área da conta para chaves de API, consumo e domínios.
 
-This project was built with [Lovable](https://lovable.dev).
+- [Projeto Lovable](https://lovable.dev/projects/ee7bbeec-76f2-481c-b9b3-0e46ef5bb8db)
+- [Repositório GitHub](https://github.com/juca074/glimb-mail)
+- Workspace Lovable: **SITE CLIMB**, junto do projeto **Glimb - site**.
 
-## Build with Lovable
+Commits na branch `main` são sincronizados com a Lovable. Após conferir a prévia, publique a atualização pelo editor. Preserve o histórico: não use force push na branch conectada.
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/ee7bbeec-76f2-481c-b9b3-0e46ef5bb8db).
+## Desenvolvimento
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Node.js 22 ou superior:
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+npm ci
 npm run dev
+npm run build
+npm test
+npm run lint
 ```
+
+O app usa React e TanStack Start com hospedagem Lovable Cloud. A Lovable gerencia a autenticação Supabase e as variáveis de ambiente do backend. Os clientes públicos usam `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`; as Server Functions usam `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e, somente no servidor, `SUPABASE_SERVICE_ROLE_KEY`. Nunca exponha a service role no frontend.
+
+## Tema e identidade visual
+
+O tema **claro é o padrão**, inclusive no HTML renderizado no servidor e antes da hidratação. O usuário pode ativar o modo escuro; a preferência válida é guardada neste navegador em `glimb:theme`. Logo e favicon acompanham a escolha em todas as páginas.
+
+## Caixa pública e API
+
+O backend consulta o MailHiHi e valida os domínios contra a lista real do provedor. As caixas públicas podem ser consultadas por quem souber o endereço. Mensagens não são armazenadas no banco da Glimb. O HTML passa por sanitização no servidor, DOMPurify no navegador e um iframe sem scripts, com CSP restrita.
+
+- `GET /api/domains` e `POST /api/mail`: caixa pública.
+- `GET /api/v1/domains` e `POST /api/v1/mail`: integração com `Authorization: Bearer SUA_CHAVE_GLIMB`.
+- Aliases compatíveis: `GET /api/public/v1/domains` e `GET /api/public/v1/messages?address=...`.
+- Detalhes, exemplos e tratamento de erros em `/conta?tab=documentacao` e `/docs`.
+
+Plano Free: 1.000 chamadas por mês, 60 por minuto compartilhadas entre as chaves da conta, até três chaves ativas e um domínio. A chave completa aparece apenas ao criar; o banco guarda SHA-256. RLS isola os dados e RPCs transacionais aplicam os limites.
+
+## Banco e limites atuais
+
+O esquema está em `drizzle/schema.ts`; as migrações estão em `drizzle/migrations/`. A migração `0001_account_parity_and_security.sql` acrescenta a verificação TXT, a visibilidade dos domínios e as proteções das chaves/cotas. Aplique-a no banco Lovable antes de usar a área da conta desta versão.
+
+Verificar um domínio confirma sua propriedade. O recebimento de e-mails em domínio próprio ainda depende de provedor e registros MX. Os planos Pro e Business estão em preparação, sem checkout ativo.
+
+Esta versão migra o código e o visual do projeto original no Sites. Não inclui exportação de usuários ou registros daquele banco; a autenticação desta hospedagem usa a conta da nova aplicação.

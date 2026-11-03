@@ -14,4 +14,4 @@
 - Message HTML is sanitized server-side AND rendered in a script-less sandboxed iframe with a strict CSP; keep both layers.
 - API keys: plaintext returned once at creation, only SHA-256 stored; limits (keys, domains, rate, monthly quota) are enforced in SECURITY DEFINER SQL functions, not in the client.
 - Caller identity comes only from the auth session or API key; never trust identity headers from the client.
-- Theme: light default, `.dark` class toggled and persisted in localStorage via a pre-paint script in `__root.tsx`.
+- Theme: light default, `data-theme` on the document root and `glimb:theme` in localStorage, restored before paint in `__root.tsx`. Reuse the shared ThemeProvider/ThemeToggle; keep logo and favicon in sync.

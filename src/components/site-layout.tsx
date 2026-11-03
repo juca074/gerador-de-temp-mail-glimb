@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Mail } from "lucide-react";
 import { ThemeToggle } from "@/lib/theme";
 
 const nav = [
@@ -11,13 +10,10 @@ const nav = [
 
 export function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2 font-display text-lg font-bold">
-      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-brand text-primary-foreground shadow-glow">
-        <Mail className="h-4 w-4" />
-      </span>
-      <span>
-        Glimb <span className="text-gradient-brand">Mail</span>
-      </span>
+    <Link to="/" className="header-brand" aria-label="Glimb Mail — início">
+      <img className="theme-logo-dark" src="/assets/glimb-wordmark.webp" alt="Glimb" />
+      <img className="theme-logo-light" src="/assets/glimb-wordmark-blue.webp" alt="Glimb" />
+      <small>mail</small>
     </Link>
   );
 }
@@ -41,7 +37,9 @@ export function SiteLayout({ children }: { children: ReactNode }) {
                 {n.label}
               </Link>
             ))}
-            <div className="ml-2"><ThemeToggle /></div>
+            <div className="ml-2">
+              <ThemeToggle />
+            </div>
           </nav>
         </div>
       </header>
@@ -50,9 +48,15 @@ export function SiteLayout({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 text-sm text-muted-foreground sm:flex-row">
           <span>© {new Date().getFullYear()} Glimb Mail</span>
           <div className="flex gap-4">
-            <Link to="/privacidade" className="hover:text-foreground">Privacidade</Link>
-            <Link to="/termos" className="hover:text-foreground">Termos</Link>
-            <Link to="/docs" className="hover:text-foreground">Documentação</Link>
+            <Link to="/privacidade" className="hover:text-foreground">
+              Privacidade
+            </Link>
+            <Link to="/termos" className="hover:text-foreground">
+              Termos
+            </Link>
+            <Link to="/docs" className="hover:text-foreground">
+              Documentação
+            </Link>
           </div>
         </div>
       </footer>

@@ -3,7 +3,7 @@ import { sanitizeHtml, USERNAME_RE } from "@/lib/mailhihi.server";
 
 describe("sanitizeHtml", () => {
   it("removes script tags", () => {
-    expect(sanitizeHtml('<p>oi</p><script>alert(1)</script>')).toBe("<p>oi</p>");
+    expect(sanitizeHtml("<p>oi</p><script>alert(1)</script>")).toBe("<p>oi</p>");
   });
   it("removes inline event handlers", () => {
     expect(sanitizeHtml('<img src="a.png" onerror="alert(1)">')).not.toContain("onerror");
