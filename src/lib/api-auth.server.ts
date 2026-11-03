@@ -10,7 +10,7 @@ const MESSAGES: Record<string, [number, string]> = {
 export async function authorizeApiRequest(request: Request): Promise<Response | null> {
   const auth = request.headers.get("authorization") ?? "";
   const key = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  if (!/^glm_[a-f0-9]{48}$/.test(key)) return json({ error: MESSAGES.invalid_key[1] }, 401);
+  if (!/^glm_[a-f0-9]{48}$/.test(key)) return json({ error: "Chave de API inválida ou revogada" }, 401);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.rpc("consume_api_call", { _hash: await sha256Hex(key) });
   if (error) return json({ error: "Erro interno" }, 500);
