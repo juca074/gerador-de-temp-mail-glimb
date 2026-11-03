@@ -2,6 +2,7 @@
 
 E-mail temporário da Glimb, com caixa pública, endereços salvos no navegador e área da conta para chaves de API, consumo e domínios.
 
+- [Site publicado](https://glimb-mail.lovable.app/)
 - [Projeto Lovable](https://lovable.dev/projects/ee7bbeec-76f2-481c-b9b3-0e46ef5bb8db)
 - [Repositório GitHub](https://github.com/juca074/glimb-mail)
 - Workspace Lovable: **SITE CLIMB**, junto do projeto **Glimb - site**.
@@ -44,3 +45,13 @@ O esquema está em `drizzle/schema.ts`; as migrações estão em `drizzle/migrat
 Verificar um domínio confirma sua propriedade. O recebimento de e-mails em domínio próprio ainda depende de provedor e registros MX. Os planos Pro e Business estão em preparação, sem checkout ativo.
 
 Esta versão migra o código e o visual do projeto original no Sites. Não inclui exportação de usuários ou registros daquele banco; a autenticação desta hospedagem usa a conta da nova aplicação.
+
+## Robustez e validação operacional
+
+A navegação da conta permanece no próprio app, inclusive no iframe da prévia Lovable. O retorno OAuth verifica se uma sessão foi realmente estabelecida e exibe erros/cancelamentos sem refletir textos arbitrários do URL. A validação de senha de cadastro não bloqueia senhas existentes no login.
+
+A caixa consulta automaticamente a cada 10 segundos somente enquanto a página está visível, com pausa e recuo progressivo após falhas. O cliente espera até 30 segundos; o servidor limita a leitura do corpo a 5 segundos, cada chamada upstream a 12 segundos e a operação completa de caixa/detalhe a 20 segundos. Até 64 operações distintas podem ficar pendentes em cada worker; consultas simultâneas idênticas compartilham uma operação, sem manter conteúdo em cache depois de concluída.
+
+Verificações automatizadas: `npm test`, `npx tsc --noEmit`, `npm run build`, `npm run lint` e `npm audit --omit=dev`. A suíte cobre retorno OAuth, validação login/cadastro, isolamento de mensagem por caixa, sanitização, corpos lentos/excessivos, timeouts, coalescência e liberação de capacidade.
+
+Essas verificações não são homologação de capacidade de produção. Antes de uma campanha de grande volume, medir usuários simultâneos, latência p95/p99, erros 429/5xx e custo em ambiente controlado; configurar proteção distribuída contra abuso no edge e alertas; confirmar os limites e a disponibilidade contratada do MailHiHi. O teto por worker não é um rate limit distribuído. A API autenticada tem cotas transacionais por conta, enquanto a caixa pública permanece acessível sem chave.

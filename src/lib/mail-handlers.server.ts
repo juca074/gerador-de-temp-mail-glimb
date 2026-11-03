@@ -9,8 +9,9 @@ import {
 } from "./mailhihi.server";
 
 const MAX_REQUEST_BYTES = 2048;
+const REQUEST_BODY_TIMEOUT_MS = 5000;
 
-/** Limit the stream, including requests which omit or forge Content-Length. */
+/** Limit bytes and total read time, including slow or unclosed request streams. */
 export async function readMailJson(request: Request): Promise<unknown> {
   if (
     request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !== "application/json"
@@ -25,19 +26,33 @@ export async function readMailJson(request: Request): Promise<unknown> {
   let text = "";
   let length = 0;
   if (reader) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () =>
+          reject(
+            new MailProviderError("O envio da solicitação demorou demais. Tente novamente.", 408),
+          ),
+        REQUEST_BODY_TIMEOUT_MS,
+      );
+    });
     try {
       while (true) {
-        const { done, value } = await reader.read();
+        const { done, value } = await Promise.race([reader.read(), deadline]);
         if (done) break;
         length += value.byteLength;
         if (length > MAX_REQUEST_BYTES) {
-          await reader.cancel();
           throw new MailProviderError("A solicitação excede o tamanho permitido.", 413);
         }
         text += decoder.decode(value, { stream: true });
       }
       text += decoder.decode();
+    } catch (error) {
+      // A hostile stream's cancel hook may never settle; do not wait for it.
+      void reader.cancel().catch(() => {});
+      throw error;
     } finally {
+      clearTimeout(timer);
       reader.releaseLock();
     }
   }

@@ -122,4 +122,101 @@ describe("MailHiHi server boundary", () => {
     await vi.advanceTimersByTimeAsync(12_001);
     await failed;
   });
+
+  it("shares one budget across domain lookup, inbox ownership and detail lookup", async () => {
+    vi.useFakeTimers();
+    const operationSignals: AbortSignal[] = [];
+    const delayed = (response: () => Response) => (_url: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((resolve, reject) => {
+        const timer = setTimeout(() => resolve(response()), 9_000);
+        const signal = init?.signal;
+        if (signal) {
+          operationSignals.push(signal);
+          signal.addEventListener(
+            "abort",
+            () => {
+              clearTimeout(timer);
+              reject(new Error("aborted"));
+            },
+            { once: true },
+          );
+        }
+      });
+    fetchMock
+      .mockImplementationOnce(delayed(domains))
+      .mockImplementationOnce(delayed(inbox))
+      .mockImplementationOnce(delayed(() => Response.json("<p>message</p>")));
+    const { readMail } = await import("@/lib/mailhihi.server");
+    const result = readMail({ username: "teste", domain: "mailhihi.com", id: "42" });
+    const failed = expect(result).rejects.toMatchObject({ status: 504 });
+    await vi.advanceTimersByTimeAsync(18_000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(operationSignals[2]?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await failed;
+    expect(operationSignals[2]?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("coalesces simultaneous identical reads but never caches inbox contents afterwards", async () => {
+    vi.useFakeTimers();
+    fetchMock
+      .mockResolvedValueOnce(domains())
+      .mockImplementationOnce(
+        () => new Promise((resolve) => setTimeout(() => resolve(inbox()), 100)),
+      );
+    const { readMail } = await import("@/lib/mailhihi.server");
+    const address = { username: "teste", domain: "mailhihi.com" };
+    const first = readMail(address);
+    const second = readMail(address);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await first).toEqual(await second);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    fetchMock.mockResolvedValueOnce(Response.json({ result: [] }));
+    expect(await readMail(address)).toEqual({ messages: [] });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("bounds pending distinct operations and releases capacity after they settle", async () => {
+    vi.useFakeTimers();
+    fetchMock
+      .mockResolvedValueOnce(domains())
+      .mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(inbox()), 100)));
+    const { readMail, getMailDomains } = await import("@/lib/mailhihi.server");
+    await getMailDomains();
+    const pending = Array.from({ length: 64 }, (_, index) =>
+      readMail({
+        username: `mail.${index}`,
+        domain: "mailhihi.com",
+      }),
+    );
+    const same = readMail({ username: "mail.0", domain: "mailhihi.com" });
+    await expect(readMail({ username: "overflow", domain: "mailhihi.com" })).rejects.toMatchObject({
+      status: 429,
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    await Promise.all([...pending, same]);
+    expect(fetchMock).toHaveBeenCalledTimes(65);
+    const availableAgain = readMail({ username: "overflow", domain: "mailhihi.com" });
+    await vi.advanceTimersByTimeAsync(100);
+    await expect(availableAgain).resolves.toHaveProperty("messages");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("enforces the upstream deadline even when a response body and cancellation stall", async () => {
+    vi.useFakeTimers();
+    const cancel = vi.fn(() => new Promise<void>(() => {}));
+    fetchMock
+      .mockResolvedValueOnce(domains())
+      .mockResolvedValueOnce(new Response(new ReadableStream<Uint8Array>({ cancel })));
+    const { readMail } = await import("@/lib/mailhihi.server");
+    const failed = expect(
+      readMail({ username: "teste", domain: "mailhihi.com" }),
+    ).rejects.toMatchObject({ status: 504 });
+    await vi.advanceTimersByTimeAsync(12_001);
+    await failed;
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

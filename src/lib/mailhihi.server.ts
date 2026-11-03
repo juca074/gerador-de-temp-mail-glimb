@@ -8,6 +8,8 @@ import sanitize from "sanitize-html";
 export const MAIL_PROVIDER = "MailHiHi" as const;
 const DEFAULT_BASE_URL = "https://mailhihi.com";
 const TIMEOUT_MS = 12_000;
+const MAIL_OPERATION_TIMEOUT_MS = 20_000;
+const MAX_PENDING_MAIL_OPERATIONS = 64;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const DOMAIN_CACHE_MS = 60_000;
 export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
@@ -67,17 +69,49 @@ function parseProviderJson(text: string): unknown {
   }
 }
 
-async function requestProvider(path: string, init?: RequestInit): Promise<string> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+function providerTimeout(): MailProviderError {
+  return new MailProviderError("O provedor demorou para responder. Tente novamente.", 504);
+}
+
+/** A caller can stop waiting for a shared domain request without cancelling other callers. */
+async function withinOperation<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) {
+    void pending.catch(() => {});
+    throw providerTimeout();
+  }
+  let onAbort: (() => void) | undefined;
+  const aborted = new Promise<never>((_resolve, reject) => {
+    onAbort = () => reject(providerTimeout());
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
   try {
-    const response = await fetch(new URL(path, providerBaseUrl()), {
-      ...init,
-      redirect: "manual",
-      cache: "no-store",
-      signal: controller.signal,
-      headers: { Accept: "application/json, text/html;q=0.9", ...init?.headers },
-    });
+    return await Promise.race([pending, aborted]);
+  } finally {
+    if (onAbort) signal.removeEventListener("abort", onAbort);
+  }
+}
+
+async function requestProvider(
+  path: string,
+  init?: RequestInit,
+  operationSignal?: AbortSignal,
+): Promise<string> {
+  if (operationSignal?.aborted) throw providerTimeout();
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  operationSignal?.addEventListener("abort", abort, { once: true });
+  const timeout = setTimeout(abort, TIMEOUT_MS);
+  try {
+    const response = await withinOperation(
+      fetch(new URL(path, providerBaseUrl()), {
+        ...init,
+        redirect: "manual",
+        cache: "no-store",
+        signal: controller.signal,
+        headers: { Accept: "application/json, text/html;q=0.9", ...init?.headers },
+      }),
+      controller.signal,
+    );
     if (response.status === 429) {
       throw new MailProviderError(
         "Muitas solicitações. Aguarde alguns segundos e tente novamente.",
@@ -99,11 +133,11 @@ async function requestProvider(path: string, init?: RequestInit): Promise<string
     let result = "";
     try {
       while (true) {
-        const { value, done } = await reader.read();
+        const { value, done } = await withinOperation(reader.read(), controller.signal);
         if (done) break;
         length += value.byteLength;
         if (length > MAX_RESPONSE_BYTES) {
-          await reader.cancel();
+          void reader.cancel().catch(() => {});
           throw new MailProviderError(
             "Esta mensagem excede o tamanho permitido para leitura.",
             413,
@@ -113,18 +147,21 @@ async function requestProvider(path: string, init?: RequestInit): Promise<string
       }
       return result + decoder.decode();
     } finally {
+      // Cancellation is best effort; a broken upstream stream must not hold the deadline open.
+      if (controller.signal.aborted) void reader.cancel().catch(() => {});
       reader.releaseLock();
     }
   } catch (error) {
     if (error instanceof MailProviderError) throw error;
     if (controller.signal.aborted) {
-      throw new MailProviderError("O provedor demorou para responder. Tente novamente.", 504);
+      throw providerTimeout();
     }
     throw new MailProviderError(
       "Não foi possível conectar ao provedor de e-mail. Tente novamente.",
     );
   } finally {
     clearTimeout(timeout);
+    operationSignal?.removeEventListener("abort", abort);
   }
 }
 
@@ -206,28 +243,62 @@ function checkProviderError(data: Record<string, unknown>): void {
     );
 }
 
-export async function readMail(
-  body: unknown,
-): Promise<{ messages: MailMessage[] } | { html: string }> {
+type MailResult = { messages: MailMessage[] } | { html: string };
+// This coalesces only simultaneous identical reads in this worker. No inbox or
+// message content remains cached once the operation settles, and it is not a
+// replacement for a distributed rate limit at the deployment edge.
+const pendingMail = new Map<string, Promise<MailResult>>();
+
+export async function readMail(body: unknown): Promise<MailResult> {
   const request = parseMailRequest(body);
-  const domains = await getMailDomains();
+  const key = JSON.stringify([providerBaseUrl(), request.username, request.domain, request.id]);
+  const existing = pendingMail.get(key);
+  if (existing) return existing;
+  if (pendingMail.size >= MAX_PENDING_MAIL_OPERATIONS) {
+    throw new MailProviderError(
+      "Muitas solicitações. Aguarde alguns segundos e tente novamente.",
+      429,
+    );
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), MAIL_OPERATION_TIMEOUT_MS);
+  const pending = readMailOperation(request, controller.signal);
+  pendingMail.set(key, pending);
+  try {
+    return await pending;
+  } finally {
+    clearTimeout(timeout);
+    if (pendingMail.get(key) === pending) pendingMail.delete(key);
+  }
+}
+
+async function readMailOperation(request: MailRequest, signal: AbortSignal): Promise<MailResult> {
+  if (signal.aborted) throw providerTimeout();
+  const domains = await withinOperation(getMailDomains(), signal);
   if (!domains.includes(request.domain)) {
     throw new MailProviderError("Este domínio não está disponível. Selecione outro domínio.", 400);
   }
   if (request.id) {
     // Never allow an upstream message ID to be used to read a different inbox.
-    const inbox = await readMail({ username: request.username, domain: request.domain });
+    const inbox = await readMailOperation(
+      { username: request.username, domain: request.domain },
+      signal,
+    );
     if (!("messages" in inbox) || !inbox.messages.some((message) => message.id === request.id)) {
       throw new MailProviderError("Esta mensagem não está disponível nesta caixa de e-mail.", 404);
     }
   }
   const form = new URLSearchParams({ username: request.username, domain: request.domain });
   if (request.id) form.set("id", request.id);
-  const text = await requestProvider("/messages", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: form.toString(),
-  });
+  const text = await requestProvider(
+    "/messages",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form.toString(),
+    },
+    signal,
+  );
   if (request.id) {
     // The provider returns a JSON string for message detail. Its own frontend
     // uses response.json(). Raw HTML is also accepted for compatible providers.

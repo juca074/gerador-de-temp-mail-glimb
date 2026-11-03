@@ -29,7 +29,11 @@ export const lovable = {
       }
 
       try {
-        await supabase.auth.setSession(result.tokens);
+        const { data, error } = await supabase.auth.setSession(result.tokens);
+        if (error) return { error };
+        if (!data.session) {
+          return { error: new Error("Não foi possível estabelecer a sessão. Tente novamente.") };
+        }
       } catch (e) {
         return { error: e instanceof Error ? e : new Error(String(e)) };
       }

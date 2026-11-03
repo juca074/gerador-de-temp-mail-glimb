@@ -41,7 +41,7 @@ import {
 type Message = { id: string | number; subject: string; from: string; date: string };
 type Address = { username: string; domain: string };
 type SavedAddress = Address & { savedAt: number };
-const REFRESH_INTERVAL_SECONDS = 2;
+const REFRESH_INTERVAL_SECONDS = 10;
 const fullAddress = (address: Address) => `${address.username}@${address.domain}`;
 const randomName = () =>
   `glimb.${Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, "0")).join("")}`;
@@ -89,9 +89,9 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(22000),
+          signal: AbortSignal.timeout(30000),
         }
-      : { signal: AbortSignal.timeout(22000) },
+      : { signal: AbortSignal.timeout(30000) },
   );
   const data = (await response.json()) as T & { error?: string };
   if (!response.ok)
@@ -445,7 +445,7 @@ export default function Home() {
             </div>
           )}
           <div className="drawer-account">
-            <a href={signedIn ? "/conta" : signInUrl} target={signedIn ? undefined : "_top"}>
+            <a href={signedIn ? "/conta" : signInUrl}>
               <UserRound size={17} />
               {signedIn ? "Minha conta" : "Entrar"}
               <ArrowUpRight size={14} />
@@ -462,11 +462,7 @@ export default function Home() {
           </a>
           <div className="topbar-actions">
             <ThemeToggle />
-            <a
-              className="login-link"
-              href={signedIn ? "/conta" : signInUrl}
-              target={signedIn ? undefined : "_top"}
-            >
+            <a className="login-link" href={signedIn ? "/conta" : signInUrl}>
               {signedIn ? "Minha conta" : "Entrar"}
             </a>
             <button
@@ -1052,7 +1048,7 @@ function HelpDialog({ close }: { close: () => void }) {
         <div>
           <h3>Copie e use onde precisar</h3>
           <p>
-            Receba mensagens no endereço criado. A caixa é atualizada a cada 2 segundos enquanto
+            Receba mensagens no endereço criado. A caixa é atualizada a cada 10 segundos enquanto
             esta página estiver visível.
           </p>
         </div>

@@ -86,13 +86,37 @@ function ContaPage() {
   );
 }
 
-function SignIn() {
+export function SignIn() {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const hash = new URLSearchParams(url.hash.slice(1));
+    const source = hash.has("error") ? hash : url.searchParams;
+    const callbackError = source.get("error");
+    if (!callbackError) return;
+    const code = source.get("error_code") || callbackError;
+    setError(
+      code === "access_denied" || code === "user_cancelled"
+        ? "Login cancelado. Você pode tentar novamente quando quiser."
+        : "Não foi possível concluir o login. Tente novamente.",
+    );
+    // Keep unrelated URL state and any session tokens for the auth client's callback handling.
+    for (const params of [url.searchParams, hash]) {
+      if (!params.has("error")) continue;
+      for (const key of ["error", "error_code", "error_description", "state"]) params.delete(key);
+    }
+    if (source === hash) url.hash = hash.toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }, []);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -264,9 +288,9 @@ function SignIn() {
                   type="password"
                   autoComplete={mode === "in" ? "current-password" : "new-password"}
                   required
-                  minLength={8}
+                  minLength={mode === "up" ? 8 : undefined}
                   maxLength={128}
-                  placeholder="Pelo menos 8 caracteres"
+                  placeholder={mode === "up" ? "Pelo menos 8 caracteres" : "Sua senha"}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   disabled={busy}
