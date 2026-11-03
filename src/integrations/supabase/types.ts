@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      api_account_rate: {
+        Row: {
+          calls: number
+          user_id: string
+          window_start: string
+        }
+        Insert: {
+          calls?: number
+          user_id: string
+          window_start: string
+        }
+        Update: {
+          calls?: number
+          user_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       api_keys: {
         Row: {
           created_at: string
@@ -90,6 +108,9 @@ export type Database = {
           id: string
           status: string
           user_id: string
+          verification_token: string
+          verified_at: string | null
+          visibility: string
         }
         Insert: {
           created_at?: string
@@ -97,6 +118,9 @@ export type Database = {
           id?: string
           status?: string
           user_id: string
+          verification_token?: string
+          verified_at?: string | null
+          visibility?: string
         }
         Update: {
           created_at?: string
@@ -104,6 +128,9 @@ export type Database = {
           id?: string
           status?: string
           user_id?: string
+          verification_token?: string
+          verified_at?: string | null
+          visibility?: string
         }
         Relationships: []
       }
@@ -112,11 +139,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_account_domain: {
+        Args: { _domain: string; _user_id: string; _visibility: string }
+        Returns: string
+      }
       add_custom_domain: { Args: { _domain: string }; Returns: string }
       consume_api_call: { Args: { _hash: string }; Returns: string }
       create_api_key: {
         Args: { _hash: string; _name: string; _prefix: string }
         Returns: string
+      }
+      revoke_api_key: { Args: { _id: string }; Returns: undefined }
+      set_domain_visibility: {
+        Args: { _id: string; _visibility: string }
+        Returns: undefined
       }
     }
     Enums: {

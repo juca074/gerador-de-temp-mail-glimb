@@ -8,6 +8,13 @@
       "when": 1793688692977,
       "tag": "0000_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793690137736,
+      "tag": "0001_account_parity_and_security",
+      "breakpoints": true
     }
   ]
 }
