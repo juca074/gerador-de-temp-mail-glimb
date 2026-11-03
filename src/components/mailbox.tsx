@@ -34,7 +34,7 @@ export function Mailbox() {
   }, []);
 
   useEffect(() => {
-    if (!domain && domainsQ.data?.length) setDomain(domainsQ.data[0]);
+    if (!domain && domainsQ.data?.length) setDomain(domainsQ.data[0] ?? "");
   }, [domainsQ.data, domain]);
 
   const address = active ? `${active.username}@${active.domain}` : "";
