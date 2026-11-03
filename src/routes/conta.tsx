@@ -5,12 +5,11 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  Check,
+  Eye,
+  EyeOff,
   Code2,
   Globe2,
-  Layers3,
   LoaderCircle,
-  LockKeyhole,
   Mail,
   ShieldCheck,
 } from "lucide-react";
@@ -91,6 +90,7 @@ export function SignIn() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   useEffect(() => {
@@ -147,11 +147,11 @@ export function SignIn() {
       setBusy(false);
     }
   };
-  const oauth = async (provider: "google" | "lovable") => {
+  const oauth = async () => {
     setBusy(true);
     setError("");
     try {
-      const result = await lovable.auth.signInWithOAuth(provider, {
+      const result = await lovable.auth.signInWithOAuth("google", {
         redirect_uri: `${window.location.origin}/conta`,
       });
       if (result.error) setError("Não foi possível entrar agora. Tente novamente.");
@@ -162,189 +162,199 @@ export function SignIn() {
     }
   };
   return (
-    <div className="account-root account-gate-root">
-      <header className="account-gate-header">
-        <a className="account-brand" href="/" aria-label="Glimb Mail — caixa pública">
-          <img className="theme-logo-dark" src="/assets/glimb-mark.webp" alt="" />
-          <img className="theme-logo-light" src="/assets/glimb-mark-blue.webp" alt="" />
-          <strong>
-            Glimb<span>mail</span>
-          </strong>
+    <div className="auth-shell">
+      <header className="auth-header">
+        <a className="auth-brand" href="/" aria-label="Glimb Mail — caixa pública">
+          <img className="theme-logo-dark" src="/assets/glimb-wordmark.webp" alt="" />
+          <img className="theme-logo-light" src="/assets/glimb-wordmark-blue.webp" alt="" />
+          <span>mail</span>
         </a>
-        <div className="theme-header-actions">
-          <ThemeToggle />
-          <a className="account-back-link" href="/">
-            <ArrowLeft size={15} /> Voltar à caixa pública
+        <div className="auth-header-actions">
+          <a className="auth-back" href="/">
+            <ArrowLeft size={16} /> <span>Voltar à caixa</span>
           </a>
+          <ThemeToggle />
         </div>
       </header>
-      <main className="account-gate-main">
-        <section className="account-gate-copy">
-          <span className="account-eyebrow">
-            <span /> UM ESPAÇO PARA A SUA OPERAÇÃO
+      <main className="auth-main">
+        <section className="auth-intro" aria-labelledby="auth-intro-title">
+          <span className="auth-eyebrow">
+            <span /> SEU ESPAÇO GLIMB
           </span>
-          <h1>
-            Mais possibilidades.
+          <h1 id="auth-intro-title">
+            Tudo conectado.
             <br />
             <span>Do seu jeito.</span>
           </h1>
-          <p>
-            O e-mail temporário continua aberto a todos. Entre quando quiser organizar suas
-            integrações e preparar seu próprio tempmail.
+          <p className="auth-intro-description">
+            Um lugar para gerenciar sua conta, conectar suas integrações e acompanhar cada próximo
+            passo.
           </p>
-          <div className="account-gate-features">
-            <div>
-              <span>
-                <Layers3 size={20} />
+          <div className="auth-features">
+            <div className="auth-feature">
+              <span className="auth-feature-icon">
+                <Code2 size={21} />
               </span>
-              <section>
-                <h2>Planos para cada próximo passo</h2>
-                <p>Acompanhe seu plano e o consumo das suas integrações.</p>
-              </section>
+              <div>
+                <h2>Sua API, sob controle</h2>
+                <p>Chaves de acesso e consumo em um só painel.</p>
+              </div>
             </div>
-            <div>
-              <span>
-                <Code2 size={20} />
+            <div className="auth-feature">
+              <span className="auth-feature-icon">
+                <Globe2 size={21} />
               </span>
-              <section>
-                <h2>Sua operação conectada por API</h2>
-                <p>Crie chaves de acesso e consulte caixas direto dos seus sistemas.</p>
-              </section>
-            </div>
-            <div>
-              <span>
-                <Globe2 size={20} />
-              </span>
-              <section>
-                <h2>Seu domínio, sua identidade</h2>
-                <p>Cadastre e verifique seu domínio para preparar o recebimento próprio.</p>
-              </section>
+              <div>
+                <h2>Um espaço para seus domínios</h2>
+                <p>Cadastre e acompanhe a verificação de cada domínio.</p>
+              </div>
             </div>
           </div>
-          <div className="account-gate-footnote">
-            <ShieldCheck size={15} /> Você escolhe quando entrar. A caixa pública segue disponível.
+          <div className="auth-public-note">
+            <span className="auth-public-icon">
+              <Mail size={20} />
+            </span>
+            <div>
+              <p>Só precisa de um e-mail temporário?</p>
+              <a href="/">
+                Use a caixa pública sem criar conta <ArrowUpRight size={15} />
+              </a>
+            </div>
           </div>
         </section>
-        <section className="account-signin-card">
-          <span className="account-signin-symbol">
-            <LockKeyhole size={25} />
-          </span>
-          <span className="account-eyebrow">BEM-VINDO À SUA CONTA</span>
-          <h2>
-            {mode === "in" ? "O próximo passo" : "Sua nova conta"}
-            <br />
-            começa com você.
-          </h2>
-          <p>
-            {mode === "in"
-              ? "Entre para acessar planos, API e domínios."
-              : "Crie sua conta gratuita para conectar sua operação."}
-          </p>
-          <div className="grid gap-2 mt-5">
-            <button
-              className="account-button account-button-primary"
-              disabled={busy}
-              onClick={() => {
-                void oauth("google");
-              }}
-            >
-              Continuar com Google <ArrowRight size={16} />
-            </button>
-            <button
-              className="account-button account-button-secondary"
-              disabled={busy}
-              onClick={() => {
-                void oauth("lovable");
-              }}
-            >
-              Continuar com Lovable <ArrowRight size={16} />
-            </button>
+        <section className="auth-card" aria-labelledby="auth-title">
+          <div className="auth-card-heading">
+            <span className="auth-card-icon">
+              <Mail size={23} strokeWidth={1.8} />
+            </span>
+            <h2 id="auth-title">{mode === "in" ? "Bem-vindo de volta" : "Crie sua conta"}</h2>
+            <p>
+              {mode === "in"
+                ? "Entre para acessar o seu Glimb Mail."
+                : "Seu próximo passo começa por aqui."}
+            </p>
           </div>
-          <div className="account-signin-divider">
+          <button
+            type="button"
+            className="auth-google"
+            disabled={busy}
+            onClick={() => {
+              void oauth();
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.51h3.24c1.9-1.75 2.98-4.33 2.98-7.36Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 22c2.7 0 4.96-.9 6.62-2.41l-3.24-2.51c-.9.6-2.04.97-3.38.97-2.6 0-4.81-1.76-5.6-4.12H3.06v2.59A10 10 0 0 0 12 22Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M6.4 13.93A6 6 0 0 1 6.09 12c0-.67.11-1.32.31-1.93V7.48H3.06A10 10 0 0 0 2 12c0 1.61.39 3.14 1.06 4.52l3.34-2.59Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 5.95c1.47 0 2.79.51 3.83 1.51l2.87-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.94 5.48l3.34 2.59c.79-2.36 3-4.12 5.6-4.12Z"
+              />
+            </svg>
+            Continuar com Google
+          </button>
+          <div className="auth-divider">
             <span>ou use seu e-mail</span>
           </div>
-          <form onSubmit={submit} className="grid gap-3">
-            <div className="account-create-form !mt-0">
-              <label htmlFor="account-email">
-                E-mail
-                <input
-                  id="account-email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  maxLength={254}
-                  placeholder="voce@exemplo.com"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  disabled={busy}
-                />
-              </label>
+          <form onSubmit={submit} className="auth-form" aria-busy={busy}>
+            <div className="auth-field">
+              <label htmlFor="account-email">E-mail</label>
+              <input
+                id="account-email"
+                type="email"
+                autoComplete="email"
+                required
+                maxLength={254}
+                placeholder="voce@exemplo.com"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                disabled={busy}
+              />
             </div>
-            <div className="account-create-form !mt-0">
-              <label htmlFor="account-password">
-                Senha
+            <div className="auth-field">
+              <label htmlFor="account-password">Senha</label>
+              <div className="auth-password">
                 <input
                   id="account-password"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   autoComplete={mode === "in" ? "current-password" : "new-password"}
                   required
                   minLength={mode === "up" ? 8 : undefined}
                   maxLength={128}
-                  placeholder={mode === "up" ? "Pelo menos 8 caracteres" : "Sua senha"}
+                  placeholder={mode === "up" ? "Pelo menos 8 caracteres" : "Digite sua senha"}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   disabled={busy}
                 />
-              </label>
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword(!showPassword)}
+                  disabled={busy}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
             </div>
             {error && (
-              <div className="account-alert account-alert-error" role="alert">
+              <div className="auth-alert auth-error" role="alert">
                 {error}
               </div>
             )}
             {notice && (
-              <div className="account-alert account-alert-info" role="status">
+              <div className="auth-alert auth-notice" role="status">
                 {notice}
               </div>
             )}
-            <button type="submit" className="account-button account-button-primary" disabled={busy}>
-              {busy ? <LoaderCircle className="account-spin" size={16} /> : <Mail size={16} />}
-              {mode === "in" ? "Entrar" : "Criar conta gratuita"}
+            <button type="submit" className="auth-submit" disabled={busy}>
+              {busy ? (
+                <>
+                  <LoaderCircle className="account-spin" size={18} /> Aguarde…
+                </>
+              ) : (
+                <>
+                  {mode === "in" ? "Entrar na minha conta" : "Criar conta gratuita"}
+                  <ArrowRight size={18} />
+                </>
+              )}
             </button>
           </form>
-          <button
-            className="account-button account-button-secondary account-full-width mt-3"
-            disabled={busy}
-            onClick={() => {
-              setMode(mode === "in" ? "up" : "in");
-              setError("");
-              setNotice("");
-            }}
-          >
-            {mode === "in" ? "Não tem conta? Criar agora" : "Já tem conta? Entrar"}
-          </button>
-          <div className="account-signin-checks">
-            <span>
-              <Check size={13} /> Login seguro
-            </span>
-            <span>
-              <Check size={13} /> Plano Free disponível
-            </span>
-          </div>
-          <div className="account-signin-divider">
-            <span>ou continue sem entrar</span>
-          </div>
-          <a className="account-button account-button-secondary" href="/">
-            <Mail size={16} /> Usar e-mail temporário público <ArrowUpRight size={15} />
-          </a>
-          <p className="account-signin-note">
-            O login é opcional para criar e receber e-mails nos domínios públicos.
+          <p className="auth-switch">
+            {mode === "in" ? "Ainda não tem conta?" : "Já tem uma conta?"}{" "}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setMode(mode === "in" ? "up" : "in");
+                setShowPassword(false);
+                setError("");
+                setNotice("");
+              }}
+            >
+              {mode === "in" ? "Criar conta" : "Entrar"}
+            </button>
           </p>
+          <a className="auth-mobile-public" href="/">
+            Usar caixa pública sem entrar <ArrowUpRight size={15} />
+          </a>
+          <div className="auth-security">
+            <ShieldCheck size={15} /> Conexão protegida
+          </div>
         </section>
       </main>
-      <footer className="account-gate-footer">
-        <span>Glimb Mail / Conexões que movem a sua operação.</span>
-        <span>Receba. Conecte. Avance.</span>
+      <footer className="auth-footer">
+        <span>Glimb Mail</span>
+        <span>Menos ruído. Mais possibilidades.</span>
       </footer>
     </div>
   );

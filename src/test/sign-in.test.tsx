@@ -1,15 +1,16 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { signInWithPassword, signUp } = vi.hoisted(() => ({
+const { signInWithPassword, signUp, signInWithOAuth } = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
   signUp: vi.fn(),
+  signInWithOAuth: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { signInWithPassword, signUp } },
 }));
-vi.mock("@/integrations/lovable", () => ({ lovable: { auth: {} } }));
+vi.mock("@/integrations/lovable", () => ({ lovable: { auth: { signInWithOAuth } } }));
 vi.mock("@/components/account-client", () => ({ default: () => null }));
 vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => null }));
 
@@ -22,6 +23,25 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Account sign-in form", () => {
+  it("offers Google as the only social sign-in option and returns to this account", async () => {
+    signInWithOAuth.mockResolvedValue({ redirected: true });
+    render(<SignIn />);
+
+    const googleButton = screen.getByRole("button", { name: /^Continuar com Google$/ });
+    expect(
+      screen.queryByRole("button", { name: /Continuar com Lovable/i }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(googleButton);
+
+    await waitFor(() =>
+      expect(signInWithOAuth).toHaveBeenCalledWith("google", {
+        redirect_uri: `${window.location.origin}/conta`,
+      }),
+    );
+    expect(signInWithPassword).not.toHaveBeenCalled();
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
   it("allows an existing short password to reach the auth backend", async () => {
     signInWithPassword.mockResolvedValue({
       data: { session: null },
@@ -32,7 +52,7 @@ describe("Account sign-in form", () => {
     fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "abcdef" } });
 
     expect((screen.getByLabelText("Senha") as HTMLInputElement).checkValidity()).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    fireEvent.submit(screen.getByLabelText("E-mail").closest("form")!);
 
     await waitFor(() =>
       expect(signInWithPassword).toHaveBeenCalledWith({
@@ -46,7 +66,7 @@ describe("Account sign-in form", () => {
 
   it("keeps the eight-character minimum when creating an account", () => {
     render(<SignIn />);
-    fireEvent.click(screen.getByRole("button", { name: "Não tem conta? Criar agora" }));
+    fireEvent.click(screen.getByRole("button", { name: /Criar (?:agora|conta)/i }));
     const password = screen.getByLabelText("Senha") as HTMLInputElement;
 
     expect(password.minLength).toBe(8);

@@ -4,6 +4,7 @@
 @import "./legacy/globals.css";
 @import "./legacy/theme-controls.css";
 @import "./legacy/account.css";
+@import "./auth.css";
 
 @custom-variant dark (&:is([data-theme="dark"] *));
 
