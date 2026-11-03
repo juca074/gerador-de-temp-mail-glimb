@@ -8,7 +8,7 @@ export async function fetchDomains(): Promise<string[]> {
   const res = await fetch(`${BASE}/api/domain_list`, { headers: { accept: "application/json" } });
   if (!res.ok) throw new Error(`Serviço de domínios indisponível (${res.status})`);
   const json = (await res.json()) as { data?: { domain_name?: string }[] };
-  const list = (json.data ?? []).map((d) => String(d.domain_name ?? "").toLowerCase()).filter(Boolean);
+  const list = (json["data"] ?? []).map((d) => String(d["domain_name"] ?? "").toLowerCase()).filter(Boolean);
   return Array.from(new Set(list));
 }
 
@@ -33,25 +33,25 @@ export async function assertAddress(username: string, domain: string) {
 
 export async function fetchMessages(username: string, domain: string): Promise<MessageSummary[]> {
   const json = await post({ username, domain });
-  const result = Array.isArray(json.result) ? json.result : [];
+  const result = Array.isArray(json["result"]) ? json["result"] : [];
   return result.map((m: Record<string, unknown>) => ({
-    id: String(m.id ?? ""),
-    subject: String(m.subject ?? ""),
-    from: String(m.from ?? ""),
-    date: String(m.date ?? ""),
+    id: String(m["id"] ?? ""),
+    subject: String(m["subject"] ?? ""),
+    from: String(m["from"] ?? ""),
+    date: String(m["date"] ?? ""),
   }));
 }
 
 export async function fetchMessage(username: string, domain: string, id: string) {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error("ID inválido");
   const json = await post({ username, domain, id });
-  const r = (Array.isArray(json.result) ? json.result[0] : json.result) as Record<string, unknown> | undefined;
-  const raw = String(r?.body ?? r?.html ?? r?.content ?? json.body ?? json.html ?? "");
+  const r = (Array.isArray(json["result"]) ? json["result"][0] : json["result"]) as Record<string, unknown> | undefined;
+  const raw = String(r?.["body"] ?? r?.["html"] ?? r?.["content"] ?? json["body"] ?? json["html"] ?? "");
   return {
     id,
-    subject: String(r?.subject ?? ""),
-    from: String(r?.from ?? ""),
-    date: String(r?.date ?? ""),
+    subject: String(r?.["subject"] ?? ""),
+    from: String(r?.["from"] ?? ""),
+    date: String(r?.["date"] ?? ""),
     html: sanitizeHtml(raw),
   };
 }

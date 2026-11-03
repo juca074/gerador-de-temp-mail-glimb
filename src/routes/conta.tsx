@@ -62,7 +62,7 @@ function SignIn() {
       ? await supabase.auth.signInWithPassword({ email, password })
       : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/conta` } });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     if (mode === "up" && !data.session) toast.success("Verifique seu e-mail para confirmar a conta.");
   };
 
@@ -132,7 +132,7 @@ function Dashboard({ user }: { user: User }) {
   });
   const revoke = async (id: string) => {
     const { error } = await supabase.from("api_keys").update({ revoked_at: new Date().toISOString() }).eq("id", id);
-    if (error) return toast.error("Não foi possível revogar");
+    if (error) { toast.error("Não foi possível revogar"); return; }
     toast.success("Chave revogada");
     qc.invalidateQueries({ queryKey: ["account", "keys"] });
   };
