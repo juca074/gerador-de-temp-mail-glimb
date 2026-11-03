@@ -10,33 +10,53 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiPublicV1DomainsRouteImport } from './routes/api/public/v1/domains'
+import { Route as ApiPublicV1MessagesRouteImport } from './routes/api/public/v1/messages'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1DomainsRoute = ApiPublicV1DomainsRouteImport.update({
+  id: '/api/public/v1/domains',
+  path: '/api/public/v1/domains',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicV1MessagesRoute = ApiPublicV1MessagesRouteImport.update({
+  id: '/api/public/v1/messages',
+  path: '/api/public/v1/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/public/v1/domains': typeof ApiPublicV1DomainsRoute
+  '/api/public/v1/messages': typeof ApiPublicV1MessagesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/public/v1/domains': typeof ApiPublicV1DomainsRoute
+  '/api/public/v1/messages': typeof ApiPublicV1MessagesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/public/v1/domains': typeof ApiPublicV1DomainsRoute
+  '/api/public/v1/messages': typeof ApiPublicV1MessagesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/api/public/v1/domains' | '/api/public/v1/messages'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/api/public/v1/domains' | '/api/public/v1/messages'
+  id: '__root__' | '/' | '/api/public/v1/domains' | '/api/public/v1/messages'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiPublicV1DomainsRoute: typeof ApiPublicV1DomainsRoute
+  ApiPublicV1MessagesRoute: typeof ApiPublicV1MessagesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +68,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/domains': {
+      id: '/api/public/v1/domains'
+      path: '/api/public/v1/domains'
+      fullPath: '/api/public/v1/domains'
+      preLoaderRoute: typeof ApiPublicV1DomainsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/v1/messages': {
+      id: '/api/public/v1/messages'
+      path: '/api/public/v1/messages'
+      fullPath: '/api/public/v1/messages'
+      preLoaderRoute: typeof ApiPublicV1MessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiPublicV1DomainsRoute: ApiPublicV1DomainsRoute,
+  ApiPublicV1MessagesRoute: ApiPublicV1MessagesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
