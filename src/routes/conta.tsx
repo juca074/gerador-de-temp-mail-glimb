@@ -139,7 +139,8 @@ function Dashboard({ user }: { user: User }) {
   const addDomain = async () => {
     const { error } = await supabase.rpc("add_custom_domain", { _domain: domain });
     if (error) {
-      return toast.error(error.message.includes("domain_limit") ? "O plano Free permite 1 domínio." : error.message.includes("invalid_domain") ? "Domínio inválido." : "Não foi possível adicionar.");
+      toast.error(error.message.includes("domain_limit") ? "O plano Free permite 1 domínio." : error.message.includes("invalid_domain") ? "Domínio inválido." : "Não foi possível adicionar.");
+      return;
     }
     setDomain("");
     qc.invalidateQueries({ queryKey: ["account", "domains"] });
