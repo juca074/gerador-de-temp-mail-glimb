@@ -15,6 +15,13 @@
       "when": 1793690137736,
       "tag": "0001_account_parity_and_security",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797741609479,
+      "tag": "0002_mail_provider_domain_cache",
+      "breakpoints": true
     }
   ]
 }

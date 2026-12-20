@@ -15,3 +15,4 @@
 - API keys: plaintext returned once at creation, only SHA-256 stored; limits (keys, domains, rate, monthly quota) are enforced in SECURITY DEFINER SQL functions, not in the client.
 - Caller identity comes only from the auth session or API key; never trust identity headers from the client.
 - Theme: light default, `data-theme` on the document root and `glimb:theme` in localStorage, restored before paint in `__root.tsx`. Reuse the shared ThemeProvider/ThemeToggle; keep logo and favicon in sync.
+- Persist validated provider-domain snapshots in Lovable Cloud, with bounded freshness and fallback; never share pending promises or request I/O between invocations, because Workers may cancel the originating request.

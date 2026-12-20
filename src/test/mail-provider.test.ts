@@ -2,6 +2,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fetchMock = vi.fn<typeof fetch>();
+const cache = vi.hoisted(() => {
+  type Snapshot = { domains: string[]; validatedAt: number; retryAfter: number };
+  const rows = new Map<string, Snapshot>();
+  return {
+    rows,
+    load: vi.fn(async (origin: string) => rows.get(origin)),
+    save: vi.fn(async (origin: string, snapshot: Snapshot) => { rows.set(origin, snapshot); }),
+  };
+});
+vi.mock("@/lib/mail-domain-cache.server", () => ({
+  loadDomainSnapshot: cache.load,
+  saveDomainSnapshot: cache.save,
+}));
 const domains = () => Response.json({ status: "success", data: [{ domain_name: "mailhihi.com" }] });
 const inbox = (id = "42") =>
   Response.json({
@@ -11,6 +24,9 @@ const inbox = (id = "42") =>
 beforeEach(() => {
   vi.resetModules();
   fetchMock.mockReset();
+  cache.rows.clear();
+  cache.load.mockClear();
+  cache.save.mockClear();
   vi.stubGlobal("fetch", fetchMock);
   vi.stubEnv("MAIL_PROVIDER_BASE_URL", "https://mailhihi.com");
 });
@@ -56,6 +72,10 @@ describe("MailHiHi server boundary", () => {
     expect(await getMailDomains()).toEqual(["mailhihi.com"]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[1]?.redirect).toBe("manual");
+    vi.stubEnv("MAIL_PROVIDER_BASE_URL", "https://another.example");
+    fetchMock.mockResolvedValueOnce(Response.json({ status: "success", data: [{ domain_name: "another.example" }] }));
+    expect(await getMailDomains()).toEqual(["another.example"]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("rejects unsupported domains before opening a mailbox", async () => {
@@ -119,16 +139,17 @@ describe("MailHiHi server boundary", () => {
     );
     const { getMailDomains } = await import("@/lib/mailhihi.server");
     const failed = expect(getMailDomains()).rejects.toMatchObject({ status: 504 });
-    await vi.advanceTimersByTimeAsync(12_001);
+    await vi.advanceTimersByTimeAsync(3_001);
     await failed;
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("shares one budget across domain lookup, inbox ownership and detail lookup", async () => {
     vi.useFakeTimers();
     const operationSignals: AbortSignal[] = [];
-    const delayed = (response: () => Response) => (_url: RequestInfo | URL, init?: RequestInit) =>
+    const delayed = (response: () => Response, delay: number) => (_url: RequestInfo | URL, init?: RequestInit) =>
       new Promise<Response>((resolve, reject) => {
-        const timer = setTimeout(() => resolve(response()), 9_000);
+        const timer = setTimeout(() => resolve(response()), delay);
         const signal = init?.signal;
         if (signal) {
           operationSignals.push(signal);
@@ -143,65 +164,102 @@ describe("MailHiHi server boundary", () => {
         }
       });
     fetchMock
-      .mockImplementationOnce(delayed(domains))
-      .mockImplementationOnce(delayed(inbox))
-      .mockImplementationOnce(delayed(() => Response.json("<p>message</p>")));
+      .mockImplementationOnce(delayed(domains, 1_000))
+      .mockImplementationOnce(delayed(inbox, 10_000))
+      .mockImplementationOnce(delayed(() => Response.json("<p>message</p>"), 10_000));
     const { readMail } = await import("@/lib/mailhihi.server");
     const result = readMail({ username: "teste", domain: "mailhihi.com", id: "42" });
     const failed = expect(result).rejects.toMatchObject({ status: 504 });
-    await vi.advanceTimersByTimeAsync(18_000);
+    await vi.advanceTimersByTimeAsync(11_000);
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(operationSignals[2]?.aborted).toBe(false);
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(9_000);
     await failed;
     expect(operationSignals[2]?.aborted).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("coalesces simultaneous identical reads but never caches inbox contents afterwards", async () => {
+  it("keeps simultaneous reads independent and never caches inbox contents", async () => {
     vi.useFakeTimers();
-    fetchMock
-      .mockResolvedValueOnce(domains())
-      .mockImplementationOnce(
+    fetchMock.mockResolvedValueOnce(domains());
+    const { readMail, getMailDomains } = await import("@/lib/mailhihi.server");
+    await getMailDomains();
+    fetchMock.mockImplementation(
         () => new Promise((resolve) => setTimeout(() => resolve(inbox()), 100)),
       );
-    const { readMail } = await import("@/lib/mailhihi.server");
     const address = { username: "teste", domain: "mailhihi.com" };
     const first = readMail(address);
     const second = readMail(address);
     await vi.advanceTimersByTimeAsync(100);
     expect(await first).toEqual(await second);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     fetchMock.mockResolvedValueOnce(Response.json({ result: [] }));
     expect(await readMail(address)).toEqual({ messages: [] });
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("bounds pending distinct operations and releases capacity after they settle", async () => {
+  it("a stalled caller cannot block a subsequent identical read", async () => {
     vi.useFakeTimers();
     fetchMock
       .mockResolvedValueOnce(domains())
-      .mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(inbox()), 100)));
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValueOnce(inbox());
     const { readMail, getMailDomains } = await import("@/lib/mailhihi.server");
     await getMailDomains();
-    const pending = Array.from({ length: 64 }, (_, index) =>
-      readMail({
-        username: `mail.${index}`,
-        domain: "mailhihi.com",
-      }),
-    );
-    const same = readMail({ username: "mail.0", domain: "mailhihi.com" });
-    await expect(readMail({ username: "overflow", domain: "mailhihi.com" })).rejects.toMatchObject({
-      status: 429,
-    });
-    await vi.advanceTimersByTimeAsync(100);
-    await Promise.all([...pending, same]);
-    expect(fetchMock).toHaveBeenCalledTimes(65);
-    const availableAgain = readMail({ username: "overflow", domain: "mailhihi.com" });
-    await vi.advanceTimersByTimeAsync(100);
-    await expect(availableAgain).resolves.toHaveProperty("messages");
+    const address = { username: "teste", domain: "mailhihi.com" };
+    const stalled = expect(readMail(address)).rejects.toMatchObject({ status: 504 });
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(readMail(address)).resolves.toHaveProperty("messages");
+    await vi.advanceTimersByTimeAsync(12_000);
+    await stalled;
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([502, 429])("uses a last validated list during a provider %s and respects cooldown", async (status) => {
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValueOnce(domains());
+    const { getMailDomains } = await import("@/lib/mailhihi.server");
+    await getMailDomains();
+    const validatedAt = cache.rows.get("https://mailhihi.com")?.validatedAt;
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    fetchMock.mockResolvedValueOnce(new Response("unavailable", { status }));
+    expect(await getMailDomains()).toEqual(["mailhihi.com"]);
+    expect(await getMailDomains()).toEqual(["mailhihi.com"]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(cache.rows.get("https://mailhihi.com")?.validatedAt).toBe(validatedAt);
+    await vi.advanceTimersByTimeAsync(60_001);
+    fetchMock.mockResolvedValueOnce(Response.json({ status: "success", data: [{ domain_name: "new.example" }] }));
+    expect(await getMailDomains()).toEqual(["new.example"]);
+  });
+
+  it("falls back after three seconds even if the provider ignores abort", async () => {
+    vi.useFakeTimers();
+    cache.rows.set("https://mailhihi.com", { domains: ["mailhihi.com"], validatedAt: Date.now() - 3_600_000, retryAfter: 0 });
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    const { getMailDomains } = await import("@/lib/mailhihi.server");
+    const result = getMailDomains();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await result).toEqual(["mailhihi.com"]);
+    expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not reuse domains older than 24 hours or invent a cold-start fallback", async () => {
+    cache.rows.set("https://mailhihi.com", { domains: ["mailhihi.com"], validatedAt: Date.now() - 86_400_000, retryAfter: Date.now() + 60_000 });
+    fetchMock.mockResolvedValue(new Response("unavailable", { status: 503 }));
+    const { getMailDomains } = await import("@/lib/mailhihi.server");
+    await expect(getMailDomains()).rejects.toMatchObject({ status: 502 });
+    cache.rows.clear();
+    await expect(getMailDomains()).rejects.toMatchObject({ status: 502 });
+  });
+
+  it("preserves the last validated list when the provider returns malformed data", async () => {
+    cache.rows.set("https://mailhihi.com", { domains: ["mailhihi.com"], validatedAt: Date.now() - 3_600_000, retryAfter: 0 });
+    fetchMock.mockResolvedValueOnce(new Response("not json"));
+    const { getMailDomains } = await import("@/lib/mailhihi.server");
+    expect(await getMailDomains()).toEqual(["mailhihi.com"]);
+    expect(cache.rows.get("https://mailhihi.com")?.domains).toEqual(["mailhihi.com"]);
   });
 
   it("enforces the upstream deadline even when a response body and cancellation stall", async () => {

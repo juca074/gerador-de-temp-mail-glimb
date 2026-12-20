@@ -1,4 +1,5 @@
 import sanitize from "sanitize-html";
+import { loadDomainSnapshot, saveDomainSnapshot } from "./mail-domain-cache.server";
 
 /**
  * MailHiHi's documented public integration: https://mailhihi.com/document
@@ -8,10 +9,12 @@ import sanitize from "sanitize-html";
 export const MAIL_PROVIDER = "MailHiHi" as const;
 const DEFAULT_BASE_URL = "https://mailhihi.com";
 const TIMEOUT_MS = 12_000;
+const DOMAIN_TIMEOUT_MS = 3_000;
 const MAIL_OPERATION_TIMEOUT_MS = 20_000;
-const MAX_PENDING_MAIL_OPERATIONS = 64;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
-const DOMAIN_CACHE_MS = 60_000;
+const DOMAIN_CACHE_MS = 60 * 60_000;
+const DOMAIN_STALE_MS = 24 * 60 * 60_000;
+const DOMAIN_RETRY_MS = 60_000;
 export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const USERNAME_PATTERN = USERNAME_RE;
 const DOMAIN_PATTERN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -73,7 +76,7 @@ function providerTimeout(): MailProviderError {
   return new MailProviderError("O provedor demorou para responder. Tente novamente.", 504);
 }
 
-/** A caller can stop waiting for a shared domain request without cancelling other callers. */
+/** Bound every stage, even if a provider ignores cancellation. */
 async function withinOperation<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
   if (signal.aborted) {
     void pending.catch(() => {});
@@ -95,12 +98,13 @@ async function requestProvider(
   path: string,
   init?: RequestInit,
   operationSignal?: AbortSignal,
+  timeoutMs = TIMEOUT_MS,
 ): Promise<string> {
   if (operationSignal?.aborted) throw providerTimeout();
   const controller = new AbortController();
   const abort = () => controller.abort();
   operationSignal?.addEventListener("abort", abort, { once: true });
-  const timeout = setTimeout(abort, TIMEOUT_MS);
+  const timeout = setTimeout(abort, timeoutMs);
   try {
     const response = await withinOperation(
       fetch(new URL(path, providerBaseUrl()), {
@@ -165,16 +169,17 @@ async function requestProvider(
   }
 }
 
-let domainCache: { baseUrl: string; expires: number; domains: string[] } | undefined;
-let domainRequest: { baseUrl: string; pending: Promise<string[]> } | undefined;
-
 export async function getMailDomains(): Promise<string[]> {
   const baseUrl = providerBaseUrl();
-  if (domainCache?.baseUrl === baseUrl && domainCache.expires > Date.now())
-    return [...domainCache.domains];
-  if (domainRequest?.baseUrl === baseUrl) return [...(await domainRequest.pending)];
-  const pending = (async () => {
-    const data = parseProviderJson(await requestProvider("/api/domain_list"));
+  const cached = await loadDomainSnapshot(baseUrl);
+  const now = Date.now();
+  const age = cached ? now - cached.validatedAt : Infinity;
+  const usable = cached && age >= 0 && age < DOMAIN_STALE_MS &&
+    cached.domains.length > 0 && cached.domains.every((domain) => DOMAIN_PATTERN.test(domain));
+  if (usable && (age < DOMAIN_CACHE_MS || cached.retryAfter > now))
+    return [...cached.domains];
+  try {
+    const data = parseProviderJson(await requestProvider("/api/domain_list", undefined, undefined, DOMAIN_TIMEOUT_MS));
     if (!isRecord(data) || data["status"] !== "success" || !Array.isArray(data["data"])) {
       throw new MailProviderError(
         "Não foi possível carregar os domínios de e-mail. Tente novamente.",
@@ -189,16 +194,15 @@ export async function getMailDomains(): Promise<string[]> {
         }),
       ),
     ];
-    if (!domains.length)
+    if (!domains.length || domains.length > 500)
       throw new MailProviderError("Nenhum domínio está disponível no momento.", 503);
-    domainCache = { baseUrl, domains, expires: Date.now() + DOMAIN_CACHE_MS };
+    const validatedAt = Date.now();
+    await saveDomainSnapshot(baseUrl, { domains, validatedAt, retryAfter: validatedAt });
     return domains;
-  })();
-  domainRequest = { baseUrl, pending };
-  try {
-    return [...(await pending)];
-  } finally {
-    if (domainRequest?.pending === pending) domainRequest = undefined;
+  } catch (error) {
+    if (!usable) throw error;
+    await saveDomainSnapshot(baseUrl, { ...cached, retryAfter: Date.now() + DOMAIN_RETRY_MS });
+    return [...cached.domains];
   }
 }
 
@@ -244,31 +248,15 @@ function checkProviderError(data: Record<string, unknown>): void {
 }
 
 type MailResult = { messages: MailMessage[] } | { html: string };
-// This coalesces only simultaneous identical reads in this worker. No inbox or
-// message content remains cached once the operation settles, and it is not a
-// replacement for a distributed rate limit at the deployment edge.
-const pendingMail = new Map<string, Promise<MailResult>>();
-
 export async function readMail(body: unknown): Promise<MailResult> {
   const request = parseMailRequest(body);
-  const key = JSON.stringify([providerBaseUrl(), request.username, request.domain, request.id]);
-  const existing = pendingMail.get(key);
-  if (existing) return existing;
-  if (pendingMail.size >= MAX_PENDING_MAIL_OPERATIONS) {
-    throw new MailProviderError(
-      "Muitas solicitações. Aguarde alguns segundos e tente novamente.",
-      429,
-    );
-  }
+  // Every invocation owns its I/O; shared promises can hang across Worker requests.
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), MAIL_OPERATION_TIMEOUT_MS);
-  const pending = readMailOperation(request, controller.signal);
-  pendingMail.set(key, pending);
   try {
-    return await pending;
+    return await readMailOperation(request, controller.signal);
   } finally {
     clearTimeout(timeout);
-    if (pendingMail.get(key) === pending) pendingMail.delete(key);
   }
 }
 

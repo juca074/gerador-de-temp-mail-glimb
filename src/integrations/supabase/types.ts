@@ -139,6 +139,28 @@ export type Database = {
         }
         Relationships: []
       }
+      mail_provider_domain_cache: {
+        Row: {
+          domains: string[]
+          origin: string
+          retry_after: string
+          validated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          domains: string[]
+          origin: string
+          retry_after: string
+          validated_at: string
+        }
+        Update: {
+          domains?: string[]
+          origin?: string
+          retry_after?: string
+          validated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
