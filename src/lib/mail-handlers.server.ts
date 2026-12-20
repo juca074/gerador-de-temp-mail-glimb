@@ -107,3 +107,24 @@ export async function legacyMessagesResponse(request: Request): Promise<Response
     return mailErrorResponse(error);
   }
 }
+
+// The keyed API is called from other origins (the browser extension). Identity is the
+// Bearer key only, never cookies, so any origin may call it.
+const API_CORS_HEADERS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Expose-Headers": "Retry-After",
+  "Access-Control-Max-Age": "86400",
+};
+
+export async function withApiCors(pending: Response | Promise<Response>): Promise<Response> {
+  const response = await pending;
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(API_CORS_HEADERS)) headers.set(name, value);
+  return new Response(response.body, { status: response.status, headers });
+}
+
+export function apiPreflightResponse(): Response {
+  return new Response(null, { status: 204, headers: API_CORS_HEADERS });
+}

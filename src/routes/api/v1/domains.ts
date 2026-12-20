@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { domainsResponse } from "@/lib/mail-handlers.server";
+import { apiPreflightResponse, domainsResponse, withApiCors } from "@/lib/mail-handlers.server";
 
 export const Route = createFileRoute("/api/v1/domains")({
-  server: { handlers: { GET: ({ request }) => domainsResponse(request, true) } },
+  server: {
+    handlers: {
+      OPTIONS: () => apiPreflightResponse(),
+      GET: ({ request }) => withApiCors(domainsResponse(request, true)),
+    },
+  },
 });
