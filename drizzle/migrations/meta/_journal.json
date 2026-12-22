@@ -29,6 +29,13 @@
       "when": 1797904269810,
       "tag": "0003_inbound_mail_own_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797904541911,
+      "tag": "0004_deprecate_inbound_mailboxes",
+      "breakpoints": true
     }
   ]
 }

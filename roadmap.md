@@ -4,9 +4,10 @@
 - [x] Testar demora, indisponibilidade, recuperação e páginas existentes, sem publicar.
 
 # Domínio próprio glimbmail.app
-- [ ] Guardar no Glimb Mail as mensagens recebidas em @glimbmail.app (tabela, limpeza, acesso restrito).
-- [ ] Endereço de entrada protegido por segredo para receber os e-mails do Cloudflare.
-- [ ] API atual passa a ler @glimbmail.app do nosso banco e a listar o domínio.
-- [ ] API Glimb Mail no mesmo formato da API do MailHiHi, para uso em outro painel.
-- [ ] Cloudflare: ativar recebimento só na zona glimbmail.app e criar o Worker novo, sem tocar nos existentes.
-- [ ] Testar ponta a ponta. Publicação depende de autorização do usuário.
+- [x] Guardar no Glimb Mail as mensagens recebidas em @glimbmail.app (7 dias, 50 por caixa).
+- [x] Endereço de entrada que só aceita e-mails assinados pelo nosso Worker do Cloudflare.
+- [x] Site e API atual leem @glimbmail.app do nosso banco e listam o domínio (caixas abertas, por decisão do usuário).
+- [x] API Glimb Mail no mesmo formato da API do MailHiHi (`/api/domain_list`, `/messages`).
+- [x] Cloudflare: recebimento ativo só na zona glimbmail.app, Worker novo `glimbmail-receiver`, regra pega-tudo, DMARC.
+- [ ] Publicar o site: sem isso os e-mails reais não chegam e a API nova não existe no endereço publicado. Aguarda autorização do usuário.
+- [ ] Depois de publicar: enviar um e-mail real para um endereço @glimbmail.app e conferir a chegada.

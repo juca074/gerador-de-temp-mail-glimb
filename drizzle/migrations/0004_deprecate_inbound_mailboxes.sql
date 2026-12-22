@@ -1,0 +1,2 @@
+COMMENT ON TABLE public.inbound_mailboxes IS 'DEPRECATED: unused. Own-domain inboxes are open like the provider''s; no per-account ownership.';
+COMMENT ON FUNCTION public.claim_inbound_mailbox(text, text, uuid) IS 'DEPRECATED: unused. Own-domain inboxes are open like the provider''s.';
