@@ -11,3 +11,7 @@
 - [x] Cloudflare: recebimento ativo só na zona glimbmail.app, Worker novo `glimbmail-receiver`, regra pega-tudo, DMARC.
 - [ ] Publicar o site: sem isso os e-mails reais não chegam e a API nova não existe no endereço publicado. Aguarda autorização do usuário.
 - [ ] Depois de publicar: enviar um e-mail real para um endereço @glimbmail.app e conferir a chegada.
+
+# Atualização rápida @glimbmail.app
+- [x] Caixa @glimbmail.app verificada a cada 1 s por 15 min após ativar/reativar; depois 10 s. Outros domínios seguem em 10 s.
+- [x] Trecho do ritmo entregue para o prompt do outro painel.

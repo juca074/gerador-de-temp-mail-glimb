@@ -9,11 +9,9 @@ import {
   type MailRequest,
 } from "./mailhihi.server";
 
-/**
- * Domains whose mail Glimb Mail receives itself (Cloudflare Email Routing -> Worker -> here).
- * Their inboxes are open like the provider's: knowing the address is enough to read it.
- */
-export const INBOUND_DOMAINS: readonly string[] = ["glimbmail.app"];
+import { INBOUND_DOMAINS } from "./inbound-domains";
+
+export { INBOUND_DOMAINS };
 
 // Ed25519 public key of the receiving Worker. The private half exists only in that Worker.
 const WORKER_PUBLIC_KEY = "9LIkiK1JG2u1w6mpigXleMHXqNffb6ON7j3mugR2Z6I=";
@@ -37,6 +35,14 @@ export function withInboundDomains(domains: string[]): string[] {
 /** "YYYY-MM-DD HH:MM:SS" in UTC, the date format the provider API uses. */
 export function providerTime(value: string | number | Date): string {
   return new Date(value).toISOString().slice(0, 19).replace("T", " ");
+}
+
+/** Parses the provider's "YYYY-MM-DD HH:MM:SS" (UTC); anything else is ignored. */
+export function parseProviderTime(value: unknown): Date | undefined {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value))
+    return undefined;
+  const date = new Date(`${value.replace(" ", "T")}Z`);
+  return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
 /** Read at most `maxBytes`, bounded in time, whatever Content-Length claims. */

@@ -8,13 +8,23 @@ import {
   parseMailRequest,
   readMail,
 } from "./mailhihi.server";
-import { isInboundDomain, readInboundMail, withInboundDomains } from "./inbound-mail.server";
+import {
+  isInboundDomain,
+  parseProviderTime,
+  readInboundMail,
+  withInboundDomains,
+} from "./inbound-mail.server";
 
-/** Own domains are read from our database; every other domain goes to the provider. */
+/**
+ * Own domains are read from our database; every other domain goes to the provider.
+ * `since` (own domains only) keeps the every-second check down to the newer messages.
+ */
 function readAnyMail(body: unknown) {
-  const domain =
-    typeof body === "object" && body !== null ? (body as Record<string, unknown>)["domain"] : null;
-  return isInboundDomain(domain) ? readInboundMail(parseMailRequest(body)) : readMail(body);
+  const fields =
+    typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+  return isInboundDomain(fields["domain"])
+    ? readInboundMail(parseMailRequest(body), parseProviderTime(fields["since"]))
+    : readMail(body);
 }
 
 const MAX_REQUEST_BYTES = 2048;

@@ -161,6 +161,20 @@ describe("reading glimbmail.app inboxes", () => {
     expect(foreign.status).toBe(404);
     expect(fetch).not.toHaveBeenCalled();
   });
+  it("returns only the messages from `since` onwards during the every-second check", async () => {
+    db.rows = [
+      row({ id: 7, received_at: new Date(Date.now() - 120_000).toISOString() }),
+      row({ id: 9, received_at: new Date(Date.now() - 5_000).toISOString() }),
+    ];
+    const since = new Date(Date.now() - 60_000).toISOString().slice(0, 19).replace("T", " ");
+    const ids = async (body: Record<string, string>) =>
+      (
+        (await (await mailResponse(mail(body))).json()) as { messages: { id: string }[] }
+      ).messages.map((message) => message.id);
+    const inbox = { username: "bm-abc123", domain: "glimbmail.app" };
+    expect(await ids({ ...inbox, since })).toEqual(["9"]);
+    expect(await ids({ ...inbox, since: "ontem" })).toEqual(["7", "9"]);
+  });
 });
 
 describe("API in the MailHiHi format", () => {

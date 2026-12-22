@@ -5,6 +5,11 @@ import DOMPurify from "dompurify";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
+  FAST_REFRESH_SECONDS,
+  REFRESH_INTERVAL_SECONDS,
+  refreshIntervalSeconds,
+} from "@/lib/inbound-domains";
+import {
   ArrowDownToLine,
   ArrowLeft,
   ArrowRight,
@@ -41,7 +46,7 @@ import {
 type Message = { id: string | number; subject: string; from: string; date: string };
 type Address = { username: string; domain: string };
 type SavedAddress = Address & { savedAt: number };
-const REFRESH_INTERVAL_SECONDS = 10;
+const MAX_LISTED_MESSAGES = 50;
 const fullAddress = (address: Address) => `${address.username}@${address.domain}`;
 const randomName = () =>
   `glimb.${Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, "0")).join("")}`;
@@ -122,6 +127,7 @@ export default function Home() {
   const [copied, setCopied] = useState(false);
   const [countdown, setCountdown] = useState(REFRESH_INTERVAL_SECONDS);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [live, setLive] = useState(false);
   const [saved, setSaved] = useState<SavedAddress[]>([]);
   const [query, setQuery] = useState("");
   const [help, setHelp] = useState(false);
@@ -137,6 +143,15 @@ export default function Home() {
   const nextRefreshRef = useRef(0);
   const failuresRef = useRef(0);
   const cooldownRef = useRef(false);
+  // When the open address was last activated: the fast pace counts 15 minutes from here.
+  const activatedAtRef = useRef(0);
+  const messagesRef = useRef<Message[]>([]);
+  const intervalSeconds = useCallback(() => {
+    const address = activeRef.current;
+    return address
+      ? refreshIntervalSeconds(address.domain, activatedAtRef.current, Date.now())
+      : REFRESH_INTERVAL_SECONDS;
+  }, []);
   const nameInput = useRef<HTMLInputElement>(null);
 
   const notify = useCallback((text: string) => setToast(text), []);
@@ -227,10 +242,13 @@ export default function Home() {
         setActive(address);
         setUsername(address.username);
         setDomain(address.domain);
+        messagesRef.current = data.messages;
         setMessages(data.messages);
         setQuery("");
-        setCountdown(REFRESH_INTERVAL_SECONDS);
-        nextRefreshRef.current = Date.now() + REFRESH_INTERVAL_SECONDS * 1000;
+        activatedAtRef.current = Date.now();
+        setLive(intervalSeconds() === FAST_REFRESH_SECONDS);
+        setCountdown(intervalSeconds());
+        nextRefreshRef.current = Date.now() + intervalSeconds() * 1000;
         failuresRef.current = 0;
         cooldownRef.current = false;
         setAutoRefresh(true);
@@ -245,7 +263,7 @@ export default function Home() {
         }
       }
     },
-    [notify],
+    [notify, intervalSeconds],
   );
 
   const createMailbox = (random = false) => {
@@ -274,20 +292,38 @@ export default function Home() {
       }
       refreshRef.current = true;
       const request = requestRef.current;
-      setRefreshing(true);
+      const started = Date.now();
+      if (manual) activatedAtRef.current = started;
+      const fast = intervalSeconds() === FAST_REFRESH_SECONDS;
+      // The every-second check stays quiet and asks only for what is newer than the list.
+      const newest = fast && !manual ? messagesRef.current[0]?.date : undefined;
+      if (manual || !fast) setRefreshing(true);
       try {
-        const data = await api<{ messages: Message[] }>("/api/mail", address);
+        const data = await api<{ messages: Message[] }>(
+          "/api/mail",
+          newest ? { ...address, since: newest } : address,
+        );
         if (
           request !== requestRef.current ||
           !activeRef.current ||
           fullAddress(activeRef.current) !== fullAddress(address)
         )
           return;
-        setMessages(data.messages);
+        if (newest) {
+          const known = new Set(messagesRef.current.map((message) => String(message.id)));
+          const fresh = data.messages.filter((message) => !known.has(String(message.id)));
+          if (fresh.length) {
+            messagesRef.current = [...fresh, ...messagesRef.current].slice(0, MAX_LISTED_MESSAGES);
+            setMessages(messagesRef.current);
+          }
+        } else {
+          messagesRef.current = data.messages;
+          setMessages(data.messages);
+        }
         setError("");
         failuresRef.current = 0;
         cooldownRef.current = false;
-        nextRefreshRef.current = Date.now() + REFRESH_INTERVAL_SECONDS * 1000;
+        nextRefreshRef.current = Math.max(Date.now(), started + intervalSeconds() * 1000);
         if (manual) notify("Caixa de entrada atualizada.");
       } catch (err) {
         if (request === requestRef.current) {
@@ -310,21 +346,36 @@ export default function Home() {
         setCountdown(Math.max(0, Math.ceil((nextRefreshRef.current - Date.now()) / 1000)));
       }
     },
-    [notify],
+    [notify, intervalSeconds],
   );
 
   useEffect(() => {
-    if (!active || !autoRefresh) return;
-    if (!cooldownRef.current) nextRefreshRef.current = Date.now() + REFRESH_INTERVAL_SECONDS * 1000;
-    const interval = setInterval(() => {
+    if (!active || !autoRefresh) {
+      setLive(false);
+      return;
+    }
+    if (!cooldownRef.current) nextRefreshRef.current = Date.now() + intervalSeconds() * 1000;
+    const tick = () => {
       if (document.visibilityState !== "visible" || refreshRef.current || switchingRef.current)
         return;
-      const seconds = Math.max(0, Math.ceil((nextRefreshRef.current - Date.now()) / 1000));
-      setCountdown(seconds);
-      if (seconds <= 0) refreshInbox();
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [active, autoRefresh, refreshInbox]);
+      setLive(!cooldownRef.current && intervalSeconds() === FAST_REFRESH_SECONDS);
+      const remaining = nextRefreshRef.current - Date.now();
+      setCountdown(Math.max(0, Math.ceil(remaining / 1000)));
+      if (remaining <= 0) refreshInbox();
+    };
+    const interval = setInterval(tick, 250);
+    // Coming back to the tab checks at once instead of waiting for the next turn.
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (!cooldownRef.current) nextRefreshRef.current = Date.now();
+      tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [active, autoRefresh, refreshInbox, intervalSeconds]);
 
   const readMessage = async (message: Message) => {
     if (!active) return;
@@ -661,7 +712,11 @@ export default function Home() {
                     <div className="mailbox-options" id="mailbox-options">
                       <span className={`auto-label ${autoRefresh ? "enabled" : ""}`}>
                         <i />
-                        {autoRefresh ? `Atualizando em ${countdown}s` : "Atualização pausada"}
+                        {!autoRefresh
+                          ? "Atualização pausada"
+                          : live
+                            ? "Atualização ao vivo"
+                            : `Atualizando em ${countdown}s`}
                       </span>
                       <button
                         className="icon-button"
@@ -675,7 +730,10 @@ export default function Home() {
                             ? "Pausar atualização automática"
                             : "Ativar atualização automática"
                         }
-                        onClick={() => setAutoRefresh(!autoRefresh)}
+                        onClick={() => {
+                          if (!autoRefresh) activatedAtRef.current = Date.now();
+                          setAutoRefresh(!autoRefresh);
+                        }}
                       >
                         {autoRefresh ? <Pause size={15} /> : <Play size={15} />}
                       </button>
@@ -1050,8 +1108,9 @@ function HelpDialog({ close }: { close: () => void }) {
         <div>
           <h3>Copie e use onde precisar</h3>
           <p>
-            Receba mensagens no endereço criado. A caixa é atualizada a cada 10 segundos enquanto
-            esta página estiver visível.
+            Receba mensagens no endereço criado. Endereços @glimbmail.app são verificados a cada
+            segundo nos primeiros 15 minutos; depois disso, e nos demais domínios, a cada 10
+            segundos, enquanto esta página estiver visível.
           </p>
         </div>
       </div>

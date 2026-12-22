@@ -1,6 +1,7 @@
 import {
   INBOUND_DOMAINS,
   isInboundDomain,
+  parseProviderTime,
   providerTime,
   readBodyBytes,
   readInboundMail,
@@ -72,16 +73,9 @@ export async function compatMessagesResponse(request: Request): Promise<Response
     } catch {
       return json({ error: id ? "invalid_id_or_username" : "invalid_username" }, 400);
     }
-    const update = field(fields, "update");
-    const since =
-      update && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(update)
-        ? new Date(`${update.replace(" ", "T")}Z`)
-        : undefined;
+    const since = parseProviderTime(field(fields, "update"));
     const serverTime = providerTime(Date.now());
-    const result = await readInboundMail(
-      mail,
-      since && !Number.isNaN(since.getTime()) ? since : undefined,
-    );
+    const result = await readInboundMail(mail, since);
     // Like the provider: the detail call answers with the HTML as a JSON string.
     return "html" in result
       ? json(result.html)
