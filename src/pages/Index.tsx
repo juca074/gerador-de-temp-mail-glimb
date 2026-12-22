@@ -157,9 +157,11 @@ export default function Home() {
       setDomain((current) =>
         data.domains.includes(current)
           ? current
-          : data.domains.includes("mailhihi.com")
-            ? "mailhihi.com"
-            : data.domains[0] || "",
+          : data.domains.includes("glimbmail.app")
+            ? "glimbmail.app"
+            : data.domains.includes("mailhihi.com")
+              ? "mailhihi.com"
+              : data.domains[0] || "",
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível carregar os domínios.");
