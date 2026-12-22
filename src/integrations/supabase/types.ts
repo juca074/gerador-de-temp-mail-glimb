@@ -139,6 +139,62 @@ export type Database = {
         }
         Relationships: []
       }
+      inbound_mailboxes: {
+        Row: {
+          created_at: string
+          domain: string
+          user_id: string
+          username: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          domain: string
+          user_id: string
+          username: string
+        }
+        Update: {
+          created_at?: string
+          domain?: string
+          user_id?: string
+          username?: string
+        }
+        Relationships: []
+      }
+      inbound_messages: {
+        Row: {
+          dedupe_key: string
+          domain: string
+          html: string
+          id: number
+          received_at: string
+          sender: string
+          subject: string
+          username: string
+        }
+        ComputedFields: never
+        Insert: {
+          dedupe_key: string
+          domain: string
+          html: string
+          id?: never
+          received_at?: string
+          sender: string
+          subject: string
+          username: string
+        }
+        Update: {
+          dedupe_key?: string
+          domain?: string
+          html?: string
+          id?: never
+          received_at?: string
+          sender?: string
+          subject?: string
+          username?: string
+        }
+        Relationships: []
+      }
       mail_provider_domain_cache: {
         Row: {
           domains: string[]
@@ -171,6 +227,10 @@ export type Database = {
         Returns: string
       }
       add_custom_domain: { Args: { _domain: string }; Returns: string }
+      claim_inbound_mailbox: {
+        Args: { _domain: string; _user_id: string; _username: string }
+        Returns: boolean
+      }
       consume_api_call: { Args: { _hash: string }; Returns: string }
       create_api_key: {
         Args: { _hash: string; _name: string; _prefix: string }
@@ -180,6 +240,17 @@ export type Database = {
       set_domain_visibility: {
         Args: { _id: string; _visibility: string }
         Returns: undefined
+      }
+      store_inbound_message: {
+        Args: {
+          _dedupe_key: string
+          _domain: string
+          _html: string
+          _sender: string
+          _subject: string
+          _username: string
+        }
+        Returns: string
       }
     }
     Enums: {

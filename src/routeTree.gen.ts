@@ -12,13 +12,16 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ContaRouteImport } from './routes/conta'
 import { Route as DocsRouteImport } from './routes/docs'
+import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as TermosRouteImport } from './routes/termos'
+import { Route as ApiDomain_listRouteImport } from './routes/api/domain_list'
 import { Route as ApiDomainsRouteImport } from './routes/api/domains'
 import { Route as ApiMailRouteImport } from './routes/api/mail'
 import { Route as ApiV1DomainsRouteImport } from './routes/api/v1/domains'
 import { Route as ApiV1MailRouteImport } from './routes/api/v1/mail'
 import { Route as ApiPublicV1DomainsRouteImport } from './routes/api/public/v1/domains'
+import { Route as ApiPublicV1InboundEmailRouteImport } from './routes/api/public/v1/inbound-email'
 import { Route as ApiPublicV1MessagesRouteImport } from './routes/api/public/v1/messages'
 
 const IndexRoute = IndexRouteImport.update({
@@ -36,6 +39,11 @@ const DocsRoute = DocsRouteImport.update({
   path: '/docs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MessagesRoute = MessagesRouteImport.update({
+  id: '/messages',
+  path: '/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrivacidadeRoute = PrivacidadeRouteImport.update({
   id: '/privacidade',
   path: '/privacidade',
@@ -44,6 +52,11 @@ const PrivacidadeRoute = PrivacidadeRouteImport.update({
 const TermosRoute = TermosRouteImport.update({
   id: '/termos',
   path: '/termos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDomain_listRoute = ApiDomain_listRouteImport.update({
+  id: '/api/domain_list',
+  path: '/api/domain_list',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiDomainsRoute = ApiDomainsRouteImport.update({
@@ -71,6 +84,11 @@ const ApiPublicV1DomainsRoute = ApiPublicV1DomainsRouteImport.update({
   path: '/api/public/v1/domains',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1InboundEmailRoute = ApiPublicV1InboundEmailRouteImport.update({
+  id: '/api/public/v1/inbound-email',
+  path: '/api/public/v1/inbound-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1MessagesRoute = ApiPublicV1MessagesRouteImport.update({
   id: '/api/public/v1/messages',
   path: '/api/public/v1/messages',
@@ -81,26 +99,32 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/conta': typeof ContaRoute
   '/docs': typeof DocsRoute
+  '/messages': typeof MessagesRoute
   '/privacidade': typeof PrivacidadeRoute
   '/termos': typeof TermosRoute
+  '/api/domain_list': typeof ApiDomain_listRoute
   '/api/domains': typeof ApiDomainsRoute
   '/api/mail': typeof ApiMailRoute
   '/api/v1/domains': typeof ApiV1DomainsRoute
   '/api/v1/mail': typeof ApiV1MailRoute
   '/api/public/v1/domains': typeof ApiPublicV1DomainsRoute
+  '/api/public/v1/inbound-email': typeof ApiPublicV1InboundEmailRoute
   '/api/public/v1/messages': typeof ApiPublicV1MessagesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/conta': typeof ContaRoute
   '/docs': typeof DocsRoute
+  '/messages': typeof MessagesRoute
   '/privacidade': typeof PrivacidadeRoute
   '/termos': typeof TermosRoute
+  '/api/domain_list': typeof ApiDomain_listRoute
   '/api/domains': typeof ApiDomainsRoute
   '/api/mail': typeof ApiMailRoute
   '/api/v1/domains': typeof ApiV1DomainsRoute
   '/api/v1/mail': typeof ApiV1MailRoute
   '/api/public/v1/domains': typeof ApiPublicV1DomainsRoute
+  '/api/public/v1/inbound-email': typeof ApiPublicV1InboundEmailRoute
   '/api/public/v1/messages': typeof ApiPublicV1MessagesRoute
 }
 export interface FileRoutesById {
@@ -108,13 +132,16 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/conta': typeof ContaRoute
   '/docs': typeof DocsRoute
+  '/messages': typeof MessagesRoute
   '/privacidade': typeof PrivacidadeRoute
   '/termos': typeof TermosRoute
+  '/api/domain_list': typeof ApiDomain_listRoute
   '/api/domains': typeof ApiDomainsRoute
   '/api/mail': typeof ApiMailRoute
   '/api/v1/domains': typeof ApiV1DomainsRoute
   '/api/v1/mail': typeof ApiV1MailRoute
   '/api/public/v1/domains': typeof ApiPublicV1DomainsRoute
+  '/api/public/v1/inbound-email': typeof ApiPublicV1InboundEmailRoute
   '/api/public/v1/messages': typeof ApiPublicV1MessagesRoute
 }
 export interface FileRouteTypes {
@@ -123,39 +150,48 @@ export interface FileRouteTypes {
     | '/'
     | '/conta'
     | '/docs'
+    | '/messages'
     | '/privacidade'
     | '/termos'
+    | '/api/domain_list'
     | '/api/domains'
     | '/api/mail'
     | '/api/v1/domains'
     | '/api/v1/mail'
     | '/api/public/v1/domains'
+    | '/api/public/v1/inbound-email'
     | '/api/public/v1/messages'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/conta'
     | '/docs'
+    | '/messages'
     | '/privacidade'
     | '/termos'
+    | '/api/domain_list'
     | '/api/domains'
     | '/api/mail'
     | '/api/v1/domains'
     | '/api/v1/mail'
     | '/api/public/v1/domains'
+    | '/api/public/v1/inbound-email'
     | '/api/public/v1/messages'
   id:
     | '__root__'
     | '/'
     | '/conta'
     | '/docs'
+    | '/messages'
     | '/privacidade'
     | '/termos'
+    | '/api/domain_list'
     | '/api/domains'
     | '/api/mail'
     | '/api/v1/domains'
     | '/api/v1/mail'
     | '/api/public/v1/domains'
+    | '/api/public/v1/inbound-email'
     | '/api/public/v1/messages'
   fileRoutesById: FileRoutesById
 }
@@ -163,13 +199,16 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ContaRoute: typeof ContaRoute
   DocsRoute: typeof DocsRoute
+  MessagesRoute: typeof MessagesRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   TermosRoute: typeof TermosRoute
+  ApiDomain_listRoute: typeof ApiDomain_listRoute
   ApiDomainsRoute: typeof ApiDomainsRoute
   ApiMailRoute: typeof ApiMailRoute
   ApiV1DomainsRoute: typeof ApiV1DomainsRoute
   ApiV1MailRoute: typeof ApiV1MailRoute
   ApiPublicV1DomainsRoute: typeof ApiPublicV1DomainsRoute
+  ApiPublicV1InboundEmailRoute: typeof ApiPublicV1InboundEmailRoute
   ApiPublicV1MessagesRoute: typeof ApiPublicV1MessagesRoute
 }
 
@@ -196,6 +235,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/messages': {
+      id: '/messages'
+      path: '/messages'
+      fullPath: '/messages'
+      preLoaderRoute: typeof MessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/privacidade': {
       id: '/privacidade'
       path: '/privacidade'
@@ -208,6 +254,13 @@ declare module '@tanstack/react-router' {
       path: '/termos'
       fullPath: '/termos'
       preLoaderRoute: typeof TermosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/domain_list': {
+      id: '/api/domain_list'
+      path: '/api/domain_list'
+      fullPath: '/api/domain_list'
+      preLoaderRoute: typeof ApiDomain_listRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/domains': {
@@ -245,6 +298,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicV1DomainsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/inbound-email': {
+      id: '/api/public/v1/inbound-email'
+      path: '/api/public/v1/inbound-email'
+      fullPath: '/api/public/v1/inbound-email'
+      preLoaderRoute: typeof ApiPublicV1InboundEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/messages': {
       id: '/api/public/v1/messages'
       path: '/api/public/v1/messages'
@@ -259,13 +319,16 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ContaRoute: ContaRoute,
   DocsRoute: DocsRoute,
+  MessagesRoute: MessagesRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   TermosRoute: TermosRoute,
+  ApiDomain_listRoute: ApiDomain_listRoute,
   ApiDomainsRoute: ApiDomainsRoute,
   ApiMailRoute: ApiMailRoute,
   ApiV1DomainsRoute: ApiV1DomainsRoute,
   ApiV1MailRoute: ApiV1MailRoute,
   ApiPublicV1DomainsRoute: ApiPublicV1DomainsRoute,
+  ApiPublicV1InboundEmailRoute: ApiPublicV1InboundEmailRoute,
   ApiPublicV1MessagesRoute: ApiPublicV1MessagesRoute,
 }
 export const routeTree = rootRouteImport

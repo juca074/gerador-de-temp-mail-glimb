@@ -5,8 +5,17 @@ import {
   MailProviderError,
   mailErrorResponse,
   mailJson,
+  parseMailRequest,
   readMail,
 } from "./mailhihi.server";
+import { isInboundDomain, readInboundMail, withInboundDomains } from "./inbound-mail.server";
+
+/** Own domains are read from our database; every other domain goes to the provider. */
+function readAnyMail(body: unknown) {
+  const domain =
+    typeof body === "object" && body !== null ? (body as Record<string, unknown>)["domain"] : null;
+  return isInboundDomain(domain) ? readInboundMail(parseMailRequest(body)) : readMail(body);
+}
 
 const MAX_REQUEST_BYTES = 2048;
 const REQUEST_BODY_TIMEOUT_MS = 5000;
@@ -69,7 +78,10 @@ export async function domainsResponse(request?: Request, authenticated = false):
       const denied = await authorizeApiRequest(request);
       if (denied) return denied;
     }
-    return mailJson({ domains: await getMailDomains(), provider: MAIL_PROVIDER });
+    return mailJson({
+      domains: withInboundDomains(await getMailDomains()),
+      provider: MAIL_PROVIDER,
+    });
   } catch (error) {
     return mailErrorResponse(error);
   }
@@ -81,7 +93,7 @@ export async function mailResponse(request: Request, authenticated = false): Pro
       const denied = await authorizeApiRequest(request);
       if (denied) return denied;
     }
-    return mailJson(await readMail(await readMailJson(request)));
+    return mailJson(await readAnyMail(await readMailJson(request)));
   } catch (error) {
     return mailErrorResponse(error);
   }
@@ -99,7 +111,7 @@ export async function legacyMessagesResponse(request: Request): Promise<Response
       throw new MailProviderError("Informe um endereço de e-mail válido.", 400);
     const [username, domain] = parts;
     const id = url.searchParams.get("id");
-    const result = await readMail({ username, domain, ...(id ? { id } : {}) });
+    const result = await readAnyMail({ username, domain, ...(id ? { id } : {}) });
     return "html" in result
       ? mailJson({ message: { id, html: result.html } })
       : mailJson({ address, messages: result.messages });
