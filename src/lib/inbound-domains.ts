@@ -8,6 +8,12 @@ export const INBOUND_DOMAINS: readonly string[] = ["glimbmail.app"];
 export const REFRESH_INTERVAL_SECONDS = 10;
 export const FAST_REFRESH_SECONDS = 1;
 export const FAST_REFRESH_WINDOW_MS = 15 * 60_000;
+export const AUTO_REFRESH_WINDOW_MS = 30 * 60_000;
+
+/** Only own-domain inboxes stop automatically; manual reactivation starts a new window. */
+export function autoRefreshExpired(domain: string, activatedAt: number, now: number): boolean {
+  return INBOUND_DOMAINS.includes(domain) && now - activatedAt >= AUTO_REFRESH_WINDOW_MS;
+}
 
 /**
  * How often an open inbox checks for mail. Own domains are read from our own database, so

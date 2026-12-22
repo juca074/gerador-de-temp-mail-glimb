@@ -8,6 +8,7 @@ import {
   FAST_REFRESH_SECONDS,
   REFRESH_INTERVAL_SECONDS,
   refreshIntervalSeconds,
+  autoRefreshExpired,
 } from "@/lib/inbound-domains";
 import {
   ArrowDownToLine,
@@ -127,6 +128,7 @@ export default function Home() {
   const [copied, setCopied] = useState(false);
   const [countdown, setCountdown] = useState(REFRESH_INTERVAL_SECONDS);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [refreshExpired, setRefreshExpired] = useState(false);
   const [live, setLive] = useState(false);
   const [saved, setSaved] = useState<SavedAddress[]>([]);
   const [query, setQuery] = useState("");
@@ -246,6 +248,7 @@ export default function Home() {
         setMessages(data.messages);
         setQuery("");
         activatedAtRef.current = Date.now();
+        setRefreshExpired(false);
         setLive(intervalSeconds() === FAST_REFRESH_SECONDS);
         setCountdown(intervalSeconds());
         nextRefreshRef.current = Date.now() + intervalSeconds() * 1000;
@@ -286,6 +289,12 @@ export default function Home() {
     async (manual = false) => {
       const address = activeRef.current;
       if (!address || refreshRef.current || switchingRef.current) return;
+      if (!manual && autoRefreshExpired(address.domain, activatedAtRef.current, Date.now())) {
+        setRefreshExpired(true);
+        setAutoRefresh(false);
+        setLive(false);
+        return;
+      }
       if (cooldownRef.current && Date.now() < nextRefreshRef.current) {
         if (manual) notify("Aguarde alguns segundos antes de atualizar novamente.");
         return;
@@ -293,7 +302,11 @@ export default function Home() {
       refreshRef.current = true;
       const request = requestRef.current;
       const started = Date.now();
-      if (manual) activatedAtRef.current = started;
+      if (manual) {
+        activatedAtRef.current = started;
+        if (refreshExpired) setAutoRefresh(true);
+        setRefreshExpired(false);
+      }
       const fast = intervalSeconds() === FAST_REFRESH_SECONDS;
       // The every-second check stays quiet and asks only for what is newer than the list.
       const newest = fast && !manual ? messagesRef.current[0]?.date : undefined;
@@ -346,7 +359,7 @@ export default function Home() {
         setCountdown(Math.max(0, Math.ceil((nextRefreshRef.current - Date.now()) / 1000)));
       }
     },
-    [notify, intervalSeconds],
+    [notify, intervalSeconds, refreshExpired],
   );
 
   useEffect(() => {
@@ -356,6 +369,12 @@ export default function Home() {
     }
     if (!cooldownRef.current) nextRefreshRef.current = Date.now() + intervalSeconds() * 1000;
     const tick = () => {
+      if (autoRefreshExpired(active.domain, activatedAtRef.current, Date.now())) {
+        setRefreshExpired(true);
+        setAutoRefresh(false);
+        setLive(false);
+        return;
+      }
       if (document.visibilityState !== "visible" || refreshRef.current || switchingRef.current)
         return;
       setLive(!cooldownRef.current && intervalSeconds() === FAST_REFRESH_SECONDS);
@@ -713,7 +732,9 @@ export default function Home() {
                       <span className={`auto-label ${autoRefresh ? "enabled" : ""}`}>
                         <i />
                         {!autoRefresh
-                          ? "Atualização pausada"
+                          ? refreshExpired
+                            ? "Pausada após 30 minutos"
+                            : "Atualização pausada"
                           : live
                             ? "Atualização ao vivo"
                             : `Atualizando em ${countdown}s`}
@@ -731,7 +752,10 @@ export default function Home() {
                             : "Ativar atualização automática"
                         }
                         onClick={() => {
-                          if (!autoRefresh) activatedAtRef.current = Date.now();
+                          if (!autoRefresh) {
+                            activatedAtRef.current = Date.now();
+                            setRefreshExpired(false);
+                          }
                           setAutoRefresh(!autoRefresh);
                         }}
                       >
@@ -811,7 +835,9 @@ export default function Home() {
                               <span className="live-dot" />
                               {autoRefresh
                                 ? "Esperando sua próxima conexão"
-                                : "Atualização automática pausada"}
+                                : refreshExpired
+                                  ? "Consultas pausadas após 30 minutos. Clique em Atualizar para reativar."
+                                  : "Atualização automática pausada"}
                             </span>
                           )}
                         </div>
@@ -1109,8 +1135,9 @@ function HelpDialog({ close }: { close: () => void }) {
           <h3>Copie e use onde precisar</h3>
           <p>
             Receba mensagens no endereço criado. Endereços @glimbmail.app são verificados a cada
-            segundo nos primeiros 15 minutos; depois disso, e nos demais domínios, a cada 10
-            segundos, enquanto esta página estiver visível.
+            segundo nos primeiros 15 minutos e a cada 10 segundos até completar 30 minutos.
+            Depois, as consultas automáticas param; clique em Atualizar para reativar.
+            Os demais domínios continuam a cada 10 segundos, enquanto esta página estiver visível.
           </p>
         </div>
       </div>

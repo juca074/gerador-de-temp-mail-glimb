@@ -15,3 +15,4 @@
 # Atualização rápida @glimbmail.app
 - [x] Caixa @glimbmail.app verificada a cada 1 s por 15 min após ativar/reativar; depois 10 s. Outros domínios seguem em 10 s.
 - [x] Trecho do ritmo entregue para o prompt do outro painel.
+- [x] Parar consultas automáticas de @glimbmail.app após 30 minutos; permitir reativação manual e verificar o limite.
